@@ -36,9 +36,7 @@ interface VayuGuardDataContextValue {
   resetIaqHacks: (cacheKey: string) => void;
 }
 
-const VayuGuardDataContext = createContext<VayuGuardDataContextValue | null>(
-  null
-);
+const VayuGuardDataContext = createContext<VayuGuardDataContextValue | null>(null);
 
 /**
  * Builds a stable client-side cache key matching server routine/IAQ cache boundaries
@@ -69,20 +67,17 @@ export function buildClientAiCacheKey(
  * and user swap/hack toggles across tab navigation.
  */
 export function VayuGuardDataProvider({ children }: { children: ReactNode }) {
-  const [routineCache, setRoutineCache] = useState<
-    Record<string, CachedRoutineEntry>
-  >({});
+  const [routineCache, setRoutineCache] = useState<Record<string, CachedRoutineEntry>>(
+    {}
+  );
   const [iaqCache, setIaqCache] = useState<Record<string, CachedIaqEntry>>({});
 
-  const setRoutinePlan = useCallback(
-    (cacheKey: string, plan: DailyRoutinePlan) => {
-      setRoutineCache((prev) => ({
-        ...prev,
-        [cacheKey]: { plan, checkedSwapIds: [] },
-      }));
-    },
-    []
-  );
+  const setRoutinePlan = useCallback((cacheKey: string, plan: DailyRoutinePlan) => {
+    setRoutineCache((prev) => ({
+      ...prev,
+      [cacheKey]: { plan, checkedSwapIds: [] },
+    }));
+  }, []);
 
   const toggleRoutineSwap = useCallback((cacheKey: string, swapId: string) => {
     setRoutineCache((prev) => {
@@ -166,9 +161,7 @@ export function VayuGuardDataProvider({ children }: { children: ReactNode }) {
 export function useVayuGuardData(): VayuGuardDataContextValue {
   const ctx = useContext(VayuGuardDataContext);
   if (!ctx) {
-    throw new Error(
-      "useVayuGuardData must be used inside a VayuGuardDataProvider."
-    );
+    throw new Error("useVayuGuardData must be used inside a VayuGuardDataProvider.");
   }
   return ctx;
 }

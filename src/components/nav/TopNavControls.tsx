@@ -57,14 +57,15 @@ export function TopNavControls({
         <span
           className={`h-2 w-2 rounded-full shrink-0 transition-colors duration-300 ${theme.dotClass}`}
         />
-        <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-80" aria-hidden="true" />
+        <MapPin
+          className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-80"
+          aria-hidden="true"
+        />
         <span className="max-w-[90px] sm:max-w-[170px] truncate font-semibold">
           {scenario.shortLabel}
         </span>
         <span className="opacity-40">|</span>
-        <span className="font-mono tabular-nums font-bold">
-          AQI {scenario.aqi}
-        </span>
+        <span className="font-mono tabular-nums font-bold">AQI {scenario.aqi}</span>
         <span className="hidden lg:inline font-semibold">· {theme.label}</span>
         {selectedScenarioId === "live" && (
           <button
@@ -105,7 +106,10 @@ export function TopNavControls({
             </option>
           ))}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+        <ChevronDown
+          className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-500"
+          aria-hidden="true"
+        />
       </div>
 
       {/* Family Profile Button */}

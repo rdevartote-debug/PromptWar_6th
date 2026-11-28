@@ -72,10 +72,7 @@ function Pm25ChartTooltip({
           </strong>
         </p>
         <p>
-          AQI:{" "}
-          <strong className="font-mono tabular-nums text-slate-900">
-            {pt.aqi}
-          </strong>
+          AQI: <strong className="font-mono tabular-nums text-slate-900">{pt.aqi}</strong>
           {pt.windKmh !== undefined && (
             <span className="text-slate-500 font-mono tabular-nums">
               {" "}
@@ -101,21 +98,14 @@ export function HourlySmogAreaChart({
 }: HourlySmogAreaChartProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart
-        data={hourlyTrend}
-        margin={{ top: 26, right: 14, left: -10, bottom: 4 }}
-      >
+      <AreaChart data={hourlyTrend} margin={{ top: 26, right: 14, left: -10, bottom: 4 }}>
         <defs>
           <linearGradient id="pm25Fill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor={accentHex} stopOpacity={0.25} />
             <stop offset="95%" stopColor={accentHex} stopOpacity={0.03} />
           </linearGradient>
         </defs>
-        <CartesianGrid
-          strokeDasharray="3 3"
-          stroke="#E2E8F0"
-          vertical={false}
-        />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
         <XAxis
           dataKey="hour"
           interval={3}

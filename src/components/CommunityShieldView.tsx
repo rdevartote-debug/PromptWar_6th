@@ -10,11 +10,7 @@ import {
   saveCommunityPledges,
   subscribeToCommunityPledges,
 } from "@/lib/community";
-import type {
-  AirQualityScenario,
-  CommunityPledge,
-  FamilyProfile,
-} from "@/lib/types";
+import type { AirQualityScenario, CommunityPledge, FamilyProfile } from "@/lib/types";
 
 interface CommunityShieldViewProps {
   scenario: AirQualityScenario;

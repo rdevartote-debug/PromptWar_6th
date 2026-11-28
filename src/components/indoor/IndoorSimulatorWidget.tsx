@@ -85,8 +85,8 @@ export function IndoorSimulatorWidget({
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
               Without fixes, about 65% of outside smog leaks indoors (~
-              {simulation.baselineIndoorPm25} µg/m³). Turn on steps below to see
-              how much cleaner your rooms get.
+              {simulation.baselineIndoorPm25} µg/m³). Turn on steps below to see how much
+              cleaner your rooms get.
             </p>
           </div>
         </div>
@@ -106,9 +106,7 @@ export function IndoorSimulatorWidget({
             disabled={isLoading}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
         </div>
@@ -147,13 +145,17 @@ export function IndoorSimulatorWidget({
                       }`}
                     >
                       {active ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 text-emerald-600 shrink-0"
+                          aria-hidden="true"
+                        />
                       ) : (
-                        <Circle className="h-3.5 w-3.5 text-slate-300 shrink-0" aria-hidden="true" />
+                        <Circle
+                          className="h-3.5 w-3.5 text-slate-300 shrink-0"
+                          aria-hidden="true"
+                        />
                       )}
-                      <span className="truncate max-w-[190px]">
-                        {hack.title}
-                      </span>
+                      <span className="truncate max-w-[190px]">{hack.title}</span>
                       <span className="font-mono tabular-nums text-[10px] text-slate-500">
                         −{hack.indoorReductionPercent}%
                       </span>
@@ -184,8 +186,8 @@ export function IndoorSimulatorWidget({
 
           {appliedHacks.length === 0 ? (
             <p className="text-xs text-slate-600 leading-relaxed">
-              No home steps turned on yet. Click any step on the left or on a room
-              card below to see how much cleaner your home air gets.
+              No home steps turned on yet. Click any step on the left or on a room card
+              below to see how much cleaner your home air gets.
             </p>
           ) : (
             <ul className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -195,9 +197,7 @@ export function IndoorSimulatorWidget({
                   className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">
-                      {h.title}
-                    </span>
+                    <span className="font-semibold text-slate-900">{h.title}</span>
                     <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 shrink-0">
                       −{h.indoorReductionPercent}%
                     </span>

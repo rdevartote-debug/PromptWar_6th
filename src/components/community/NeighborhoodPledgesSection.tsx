@@ -92,9 +92,7 @@ export function NeighborhoodPledgesSection({
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  {pledge.title}
-                </h3>
+                <h3 className="text-sm font-semibold text-slate-900">{pledge.title}</h3>
                 <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-500">
                   <MapPin className="h-3 w-3 shrink-0" />
                   <span>{pledge.neighborhood}</span>
@@ -118,9 +116,7 @@ export function NeighborhoodPledgesSection({
                     "Lowers toxic winter smoke breathed around your homes and school gates."}
                 </p>
                 <p className="text-slate-600">
-                  <strong className="text-emerald-800">
-                    Environmental Impact:
-                  </strong>{" "}
+                  <strong className="text-emerald-800">Environmental Impact:</strong>{" "}
                   {pledge.environmentalImpact ?? pledge.impactTag}
                 </p>
               </div>
@@ -154,7 +150,10 @@ export function NeighborhoodPledgesSection({
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 text-slate-500"
+                      aria-hidden="true"
+                    />
                     <span>Join Pledge</span>
                   </>
                 )}

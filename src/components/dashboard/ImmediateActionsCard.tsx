@@ -27,9 +27,7 @@ export function ImmediateActionsCard({
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-slate-900">
-          What to Do Right Now
-        </h2>
+        <h2 className="text-sm font-semibold text-slate-900">What to Do Right Now</h2>
 
         <div className="space-y-3">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">

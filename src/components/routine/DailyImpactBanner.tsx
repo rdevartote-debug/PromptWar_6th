@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { animate, motion, useMotionValue } from "framer-motion";
+import { useState } from "react";
+import { motion } from "framer-motion";
 import { Award, Leaf, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import type {
   AqiTierTheme,
   DailyRoutineImpactSummary,
@@ -17,30 +18,6 @@ interface DailyImpactBannerProps {
   isLoading: boolean;
   onOpenProfileModal: () => void;
   onRegenerate: () => void;
-}
-
-function AnimatedNumber({
-  value,
-  decimals = 0,
-}: {
-  value: number;
-  decimals?: number;
-}) {
-  const motionVal = useMotionValue(value);
-  const [display, setDisplay] = useState(value);
-
-  useEffect(() => {
-    const controls = animate(motionVal, value, {
-      duration: 0.45,
-      ease: "easeOut",
-      onUpdate: (latest) => setDisplay(latest),
-    });
-    return () => controls.stop();
-  }, [motionVal, value]);
-
-  return (
-    <>{decimals > 0 ? display.toFixed(decimals) : Math.round(display)}</>
-  );
 }
 
 type ProjectionHorizon = "today" | "week" | "winter";
@@ -70,16 +47,11 @@ export function DailyImpactBanner({
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
-        Daily clean air score {impact.cleanAirScore} out of 100.{" "}
-        {impact.committedCount} of {totalSwaps || 3} swaps committed,{" "}
-        {impact.totalCo2SavedKg.toFixed(1)} kilograms CO2 avoided,{" "}
-        {impact.totalExposureReducedPercent} percent exposure reduced.
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        Daily clean air score {impact.cleanAirScore} out of 100. {impact.committedCount}{" "}
+        of {totalSwaps || 3} swaps committed, {impact.totalCo2SavedKg.toFixed(1)}{" "}
+        kilograms CO2 avoided, {impact.totalExposureReducedPercent} percent exposure
+        reduced.
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div className="flex items-center gap-2.5">
@@ -91,7 +63,8 @@ export function DailyImpactBanner({
               Your Daily Smog Plan &amp; Impact
             </h1>
             <p className="text-xs text-slate-500">
-              Tick off the simple swaps below to see how much smoke and carbon your family avoids today.
+              Tick off the simple swaps below to see how much smoke and carbon your family
+              avoids today.
             </p>
           </div>
         </div>
@@ -124,9 +97,7 @@ export function DailyImpactBanner({
             disabled={isLoading}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             <span>Regenerate</span>
           </button>
         </div>
@@ -170,8 +141,8 @@ export function DailyImpactBanner({
             <span className="text-xs font-medium text-slate-500">kg</span>
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
-            −<AnimatedNumber value={projectedPm25} decimals={1} /> g
-            PM2.5 avoided ({suffix})
+            −<AnimatedNumber value={projectedPm25} decimals={1} /> g PM2.5 avoided (
+            {suffix})
           </p>
         </div>
 

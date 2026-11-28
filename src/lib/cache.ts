@@ -8,9 +8,9 @@ import type {
   IaqHacksResponse,
 } from "./types";
 
-export const OPEN_METEO_CACHE_TTL_MS = 10 * 60 * 1000;
-export const GEMINI_JSON_CACHE_TTL_MS = 15 * 60 * 1000;
-export const DEFAULT_CACHE_MAX_ENTRIES = 200;
+const OPEN_METEO_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEMINI_JSON_CACHE_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_CACHE_MAX_ENTRIES = 200;
 
 interface CacheEntry<T> {
   value: T;
@@ -33,10 +33,7 @@ export class BoundedTtlCache<T> {
   private readonly maxEntries: number;
   private readonly defaultTtlMs: number;
 
-  constructor(
-    defaultTtlMs: number,
-    maxEntries = DEFAULT_CACHE_MAX_ENTRIES
-  ) {
+  constructor(defaultTtlMs: number, maxEntries = DEFAULT_CACHE_MAX_ENTRIES) {
     this.defaultTtlMs = defaultTtlMs;
     this.maxEntries = maxEntries;
   }

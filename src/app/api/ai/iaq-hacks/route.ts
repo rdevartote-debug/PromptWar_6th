@@ -58,11 +58,7 @@ export async function POST(request: Request) {
     const commuteText = profile.commuteMode
       ? COMMUTE_MODE_LABELS[profile.commuteMode]
       : "mixed urban commute";
-    const safeCityTag = wrapUntrustedData(
-      "untrusted_city",
-      airQuality.locationName,
-      100
-    );
+    const safeCityTag = wrapUntrustedData("untrusted_city", airQuality.locationName, 100);
 
     const prompt = `Generate 8 tailored indoor air quality (IAQ) hacks (2 per room across "Living Room", "Kitchen", "Bedroom", "Entryway") as strict JSON.
 

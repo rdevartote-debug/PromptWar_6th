@@ -27,15 +27,8 @@ export function CollectiveImpactBarChart({
 }: CollectiveImpactBarChartProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart
-        data={chartSeries}
-        margin={{ top: 16, right: 12, left: -8, bottom: 4 }}
-      >
-        <CartesianGrid
-          strokeDasharray="3 3"
-          stroke="#E2E8F0"
-          vertical={false}
-        />
+      <BarChart data={chartSeries} margin={{ top: 16, right: 12, left: -8, bottom: 4 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
         <XAxis
           dataKey="tier"
           interval={0}
@@ -58,11 +51,7 @@ export function CollectiveImpactBarChart({
           }}
         />
         <Legend wrapperStyle={{ fontSize: "11px" }} />
-        <Bar
-          dataKey="pm25KgWeek"
-          name="Tailpipe PM2.5 Cut (kg/wk)"
-          radius={[6, 6, 0, 0]}
-        >
+        <Bar dataKey="pm25KgWeek" name="Tailpipe PM2.5 Cut (kg/wk)" radius={[6, 6, 0, 0]}>
           {chartSeries.map((entry) => (
             <Cell
               key={`pm-${entry.tier}`}
@@ -70,11 +59,7 @@ export function CollectiveImpactBarChart({
             />
           ))}
         </Bar>
-        <Bar
-          dataKey="co2TonsWeek"
-          name="CO₂ Avoided (tons/wk)"
-          radius={[6, 6, 0, 0]}
-        >
+        <Bar dataKey="co2TonsWeek" name="CO₂ Avoided (tons/wk)" radius={[6, 6, 0, 0]}>
           {chartSeries.map((entry) => (
             <Cell
               key={`co2-${entry.tier}`}

@@ -30,10 +30,7 @@ function getOrderedCandidates(): string[] {
     (m) => !permanentlyUnavailableModels.has(m)
   );
   if (preferredWorkingModel && base.some((m) => m === preferredWorkingModel)) {
-    return [
-      preferredWorkingModel,
-      ...base.filter((m) => m !== preferredWorkingModel),
-    ];
+    return [preferredWorkingModel, ...base.filter((m) => m !== preferredWorkingModel)];
   }
   return [...base];
 }
@@ -122,9 +119,7 @@ export async function generateWithModelFallback(options: {
  * automatic candidate model fallback.
  */
 export async function generateStreamWithModelFallback(options: {
-  contents:
-    | string
-    | Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>;
+  contents: string | Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>;
   systemInstruction: string;
   temperature?: number;
 }): Promise<{

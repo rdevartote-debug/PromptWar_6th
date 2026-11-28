@@ -1,13 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as getAqiHandler } from "@/app/api/aqi/route";
 import { POST as postChatHandler } from "@/app/api/ai/chat/route";
 import { POST as postCommunityBriefHandler } from "@/app/api/ai/community-brief/route";
 import { POST as postIaqHacksHandler } from "@/app/api/ai/iaq-hacks/route";
 import { POST as postRoutineHandler } from "@/app/api/ai/routine/route";
 import { geminiIaqCache, geminiRoutineCache } from "@/lib/cache";
-import type {
-  CommunityBriefResponse,
-  IaqHacksResponse,
-} from "@/lib/types";
+import type { CommunityBriefResponse, IaqHacksResponse } from "@/lib/types";
 
 const baseProfile = {
   totalMembers: 4,
@@ -88,7 +86,7 @@ describe("AI API Routes — Security, Headers, Fallbacks & Rate Limits", () => {
       )
     );
     expect(okRes.status).toBe(200);
-    expect(okRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(okRes.headers.get("Cache-Control")).toBe("no-store, max-age=0");
     const data = (await okRes.json()) as IaqHacksResponse;
     expect(data.source).toBe("demo-fallback");
     expect(data.hacks.length).toBeGreaterThanOrEqual(6);
@@ -123,7 +121,7 @@ describe("AI API Routes — Security, Headers, Fallbacks & Rate Limits", () => {
       )
     );
     expect(okRes.status).toBe(200);
-    expect(okRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(okRes.headers.get("Cache-Control")).toBe("no-store, max-age=0");
     const brief = (await okRes.json()) as CommunityBriefResponse;
     expect(brief.source).toBe("demo-fallback");
     expect(brief.whatsappNotice).toContain("VAYUGUARD");
@@ -155,7 +153,7 @@ describe("AI API Routes — Security, Headers, Fallbacks & Rate Limits", () => {
       )
     );
     expect(okRes.status).toBe(200);
-    expect(okRes.headers.get("Cache-Control")).toBe("no-store");
+    expect(okRes.headers.get("Cache-Control")).toBe("no-store, max-age=0");
     expect(okRes.headers.get("X-Vayuguard-Mode")).toBe("demo-fallback");
     const streamedText = await okRes.text();
     expect(streamedText).toContain("Anand Vihar");
@@ -168,6 +166,26 @@ describe("AI API Routes — Security, Headers, Fallbacks & Rate Limits", () => {
       )
     );
     expect(badRes.status).toBe(400);
+
+    const longAssistantReply = "A".repeat(1500);
+    const turn2Res = await postChatHandler(
+      jsonPost(
+        "http://localhost/api/ai/chat",
+        {
+          messages: [
+            { role: "user", content: "What should I wear on my scooter?" },
+            { role: "assistant", content: longAssistantReply },
+            { role: "user", content: "Why does the smog get worse right after sunset?" },
+          ],
+          airQuality: baseAirQuality,
+          profile: baseProfile,
+        },
+        "198.51.100.67"
+      )
+    );
+    expect(turn2Res.status).toBe(200);
+    const turn2Text = await turn2Res.text();
+    expect(turn2Text).toContain("Sunset");
   });
 
   it("enforces HTTP 429 with Retry-After header after 20 requests in 60s", async () => {
@@ -192,5 +210,25 @@ describe("AI API Routes — Security, Headers, Fallbacks & Rate Limits", () => {
     );
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+  });
+
+  it("GET /api/aqi falls back gracefully on upstream fetch timeout", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new DOMException("The operation timed out", "TimeoutError"));
+
+    const res = await getAqiHandler(
+      new Request("http://localhost/api/aqi?scenario=live&city=Mumbai", {
+        headers: { "x-forwarded-for": "198.51.100.77" },
+      })
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { source: string; locationName: string };
+    expect(body.source).toBe("live-fallback");
+    expect(body.locationName).toContain("Mumbai");
+
+    fetchSpy.mockRestore();
+    errSpy.mockRestore();
   });
 });

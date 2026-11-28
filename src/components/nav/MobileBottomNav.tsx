@@ -42,9 +42,7 @@ export function MobileBottomNav({
               aria-current={isActive ? "page" : undefined}
               onClick={() => onSelectTab(tab.id)}
               className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium active:scale-95 transition-all cursor-pointer ${
-                isActive
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:bg-slate-100"
+                isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

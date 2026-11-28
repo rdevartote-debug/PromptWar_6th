@@ -15,9 +15,7 @@ export default function Error({
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-700">
           <AlertTriangle className="h-5 w-5" aria-hidden="true" />
         </div>
-        <h1 className="text-base font-semibold text-slate-900">
-          Something went wrong
-        </h1>
+        <h1 className="text-base font-semibold text-slate-900">Something went wrong</h1>
         <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
           VayuGuard encountered an unexpected error while rendering this view.
         </p>

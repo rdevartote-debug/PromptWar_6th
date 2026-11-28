@@ -1,6 +1,8 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, Circle } from "lucide-react";
+import { CausalChainPills } from "@/components/ui/CausalChainPills";
+import { DirectImpactBox } from "@/components/ui/DirectImpactBox";
 import type { IaqDifficulty, IaqHack } from "@/lib/types";
 
 interface IaqHackCardProps {
@@ -68,41 +70,18 @@ export function IaqHackCard({ hack, isApplied, onToggle }: IaqHackCardProps) {
           ))}
         </ol>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
-            1. Your Choice
-          </span>
-          <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-          <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900">
-            2. How It Works
-          </span>
-          <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
-          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-900">
-            3. Direct Impact
-          </span>
-        </div>
+        <CausalChainPills />
 
-        <div
+        <DirectImpactBox
           id={`iaq-impact-${hack.id}`}
-          className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-[11px] space-y-1.5 leading-relaxed"
-        >
-          <span className="inline-flex items-center rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700">
-            How It Works &amp; Direct Impact
-          </span>
-          <p className="text-slate-700">
-            <strong className="text-slate-900">
-              Personal Health (~{hack.indoorReductionPercent}% less indoor smog):
-            </strong>{" "}
-            {hack.impactExplanation}
-          </p>
-          <p className="text-slate-600">
-            <strong className="text-emerald-800">
-              Environmental Impact:
-            </strong>{" "}
-            {hack.environmentalBenefit ||
-              "Cuts wasted home energy and prevents extra soot or dust from building up."}
-          </p>
-        </div>
+          heading="How It Works & Direct Impact"
+          personalHealthLabel={`Personal Health (~${hack.indoorReductionPercent}% less indoor smog)`}
+          personalHealthText={hack.impactExplanation}
+          environmentalText={
+            hack.environmentalBenefit ||
+            "Cuts wasted home energy and prevents extra soot or dust from building up."
+          }
+        />
       </div>
 
       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">

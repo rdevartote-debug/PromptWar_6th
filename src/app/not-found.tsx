@@ -8,9 +8,7 @@ export default function NotFound() {
         <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-700">
           <Wind className="h-5 w-5" aria-hidden="true" />
         </div>
-        <h1 className="text-base font-semibold text-slate-900">
-          Page not found
-        </h1>
+        <h1 className="text-base font-semibold text-slate-900">Page not found</h1>
         <p className="mt-1.5 text-xs text-slate-600">
           The requested VayuGuard view could not be found.
         </p>

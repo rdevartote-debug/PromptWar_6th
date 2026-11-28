@@ -11,16 +11,11 @@ import { RoutineSkeleton } from "@/components/routine/RoutineSkeleton";
 import { RoutineSummaryCard } from "@/components/routine/RoutineSummaryCard";
 import { RoutineTimeline } from "@/components/routine/RoutineTimeline";
 import { SustainableSwapCard } from "@/components/routine/SustainableSwapCard";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { useAiSection } from "@/hooks/useAiSection";
-import {
-  computeDailyRoutineImpact,
-  getAqiTierTheme,
-} from "@/lib/calculations";
-import type {
-  AirQualityScenario,
-  DailyRoutinePlan,
-  FamilyProfile,
-} from "@/lib/types";
+import { buildAirQualityRequestPayload } from "@/lib/aqi-payload";
+import { computeDailyRoutineImpact, getAqiTierTheme } from "@/lib/calculations";
+import type { AirQualityScenario, DailyRoutinePlan, FamilyProfile } from "@/lib/types";
 
 interface DailyRoutineViewProps {
   scenario: AirQualityScenario;
@@ -33,8 +28,7 @@ export function DailyRoutineView({
   familyProfile,
   onOpenProfileModal,
 }: DailyRoutineViewProps) {
-  const { routineCache, setRoutinePlan, toggleRoutineSwap } =
-    useVayuGuardData();
+  const { routineCache, setRoutinePlan, toggleRoutineSwap } = useVayuGuardData();
 
   const cacheKey = useMemo(
     () => buildClientAiCacheKey(scenario, familyProfile),
@@ -69,16 +63,7 @@ export function DailyRoutineView({
             hasCrossVentilation: familyProfile.hasCrossVentilation,
             budgetPreference: familyProfile.budgetPreference,
           },
-          airQuality: {
-            locationName: scenario.locationName,
-            aqi: scenario.aqi,
-            pm25: scenario.pollutants.pm25,
-            pm10: scenario.pollutants.pm10,
-            windKmh: scenario.weather.windKmh,
-            inversionRisk: scenario.weather.inversionRisk,
-            bestWindow: scenario.ventilationAnalysis.bestWindow,
-            lockdownZones: scenario.ventilationAnalysis.lockdownZones,
-          },
+          airQuality: buildAirQualityRequestPayload(scenario),
         }),
       });
 
@@ -138,11 +123,7 @@ export function DailyRoutineView({
 
       {showLoading && <RoutineSkeleton />}
 
-      {errorMessage && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
-          {errorMessage}
-        </div>
-      )}
+      <ErrorBanner message={errorMessage} />
 
       {!showLoading && plan && (
         <>

@@ -73,9 +73,7 @@ export function ProfileLocationAndHousehold({
               maxLength={100}
               aria-invalid={draft.customCity.trim().length === 0}
               aria-describedby={
-                draft.customCity.trim().length === 0
-                  ? "custom-city-error"
-                  : undefined
+                draft.customCity.trim().length === 0 ? "custom-city-error" : undefined
               }
               onChange={(e) =>
                 onUpdateDraft((prev) => ({
@@ -88,10 +86,7 @@ export function ProfileLocationAndHousehold({
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
             />
             {draft.customCity.trim().length === 0 && (
-              <p
-                id="custom-city-error"
-                className="mt-1 text-[11px] text-rose-700"
-              >
+              <p id="custom-city-error" className="mt-1 text-[11px] text-rose-700">
                 Please enter a city name when Custom location is selected.
               </p>
             )}

@@ -58,10 +58,7 @@ const mockHacksPayload: IaqHacksResponse = {
       title: "Block Door Gaps with Damp Towels",
       difficulty: "Zero-Cost",
       estimatedCost: "₹0",
-      stepByStep: [
-        "Roll a damp towel cleanly.",
-        "Press firmly along the door gap.",
-      ],
+      stepByStep: ["Roll a damp towel cleanly.", "Press firmly along the door gap."],
       targetPollutant: "Outdoor Smog",
       indoorReductionPercent: 20,
       impactExplanation: "Stops street smoke leaking under doors.",
@@ -96,9 +93,7 @@ describe("IndoorAirLabView simulator interactions", () => {
   it("decreases estimated Indoor AQI and updates aria-live status when multiple hacks are toggled", async () => {
     const user = userEvent.setup();
 
-    globalThis.fetch = vi.fn(async () =>
-      Response.json(mockHacksPayload)
-    ) as typeof fetch;
+    globalThis.fetch = vi.fn(async () => Response.json(mockHacksPayload)) as typeof fetch;
 
     const scenario = makeTestScenario(200);
     const baselineAqi = calculateAqiFromPm25(130);
@@ -130,19 +125,13 @@ describe("IndoorAirLabView simulator interactions", () => {
     // Toggle first hack (-20%): 130 * 0.8 = 104 µg/m³
     await user.click(tryButtons[0]!);
     await waitFor(() => {
-      expect(progressbar).toHaveAttribute(
-        "aria-valuenow",
-        String(afterOneHackAqi)
-      );
+      expect(progressbar).toHaveAttribute("aria-valuenow", String(afterOneHackAqi));
     });
 
     // Toggle second hack (-50%): 130 * 0.8 * 0.5 = 52 µg/m³
     await user.click(tryButtons[1]!);
     await waitFor(() => {
-      expect(progressbar).toHaveAttribute(
-        "aria-valuenow",
-        String(afterTwoHacksAqi)
-      );
+      expect(progressbar).toHaveAttribute("aria-valuenow", String(afterTwoHacksAqi));
     });
 
     const liveStatus = screen.getByRole("status");
@@ -152,8 +141,6 @@ describe("IndoorAirLabView simulator interactions", () => {
         "i"
       )
     );
-    expect(
-      screen.getByText(/−60% cleaner air \(2 steps on\)/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/−60% cleaner air \(2 steps on\)/i)).toBeInTheDocument();
   });
 });

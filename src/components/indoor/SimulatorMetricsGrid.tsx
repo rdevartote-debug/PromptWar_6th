@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { animate, motion, useMotionValue } from "framer-motion";
+import { motion } from "framer-motion";
 import { Gauge } from "lucide-react";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import type {
   AirQualityScenario,
   AqiTierTheme,
@@ -17,22 +17,6 @@ interface SimulatorMetricsGridProps {
   appliedCount: number;
 }
 
-function AnimatedCounter({ value }: { value: number }) {
-  const motionVal = useMotionValue(value);
-  const [display, setDisplay] = useState(value);
-
-  useEffect(() => {
-    const controls = animate(motionVal, value, {
-      duration: 0.45,
-      ease: "easeOut",
-      onUpdate: (latest) => setDisplay(latest),
-    });
-    return () => controls.stop();
-  }, [motionVal, value]);
-
-  return <>{Math.round(display)}</>;
-}
-
 export function SimulatorMetricsGrid({
   scenario,
   outdoorTheme,
@@ -42,16 +26,10 @@ export function SimulatorMetricsGrid({
 }: SimulatorMetricsGridProps) {
   return (
     <>
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
-        Indoor air quality simulation updated: {simulation.simulatedIndoorAqi}{" "}
-        US AQI, {simulation.simulatedIndoorPm25} micrograms per cubic meter,{" "}
-        {indoorTheme.label}, {simulation.totalDropPercent} percent cleaner with{" "}
-        {appliedCount} steps enabled.
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        Indoor air quality simulation updated: {simulation.simulatedIndoorAqi} US AQI,{" "}
+        {simulation.simulatedIndoorPm25} micrograms per cubic meter, {indoorTheme.label},{" "}
+        {simulation.totalDropPercent} percent cleaner with {appliedCount} steps enabled.
       </div>
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-3">
@@ -91,10 +69,10 @@ export function SimulatorMetricsGrid({
             className="mt-1 font-mono text-2xl sm:text-3xl font-bold tracking-tight tabular-nums"
             style={{ color: indoorTheme.accentTextHex }}
           >
-            <AnimatedCounter value={simulation.simulatedIndoorAqi} />
+            <AnimatedNumber value={simulation.simulatedIndoorAqi} />
           </p>
           <p className="text-[11px] font-mono font-semibold tabular-nums text-slate-800">
-            <AnimatedCounter value={simulation.simulatedIndoorPm25} /> µg/m³ ·{" "}
+            <AnimatedNumber value={simulation.simulatedIndoorPm25} /> µg/m³ ·{" "}
             {indoorTheme.label}
           </p>
         </div>
@@ -103,7 +81,7 @@ export function SimulatorMetricsGrid({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <Gauge className="h-3.5 w-3.5 text-slate-500" />
+            <Gauge className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
             <span>Home Air Cleanliness</span>
           </span>
           <span className="font-mono tabular-nums text-xs font-semibold text-emerald-800">

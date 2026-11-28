@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateStructuredAI } from "@/lib/ai-runner";
 import { jsonResponse, validateJsonBody, withRateLimit } from "@/lib/api-utils";
+import { formatLockdownZonesSummary } from "@/lib/aqi-payload";
 import { getAqiTierTheme } from "@/lib/calculations";
 import { buildAiCacheKey, geminiRoutineCache } from "@/lib/cache";
 import { buildRoutineFallback } from "@/lib/fallbacks";
@@ -42,21 +43,10 @@ export async function POST(request: Request) {
 
     const { profile, airQuality } = input;
     const sensitiveList =
-      profile.sensitiveGroups.length > 0
-        ? profile.sensitiveGroups.join(", ")
-        : "none";
+      profile.sensitiveGroups.length > 0 ? profile.sensitiveGroups.join(", ") : "none";
 
-    const safeCityTag = wrapUntrustedData(
-      "untrusted_city",
-      airQuality.locationName,
-      100
-    );
-    const safeZonesSummary = airQuality.lockdownZones
-      .map(
-        (z) =>
-          `${sanitizePromptText(z.startHour, 20)}-${sanitizePromptText(z.endHour, 20)} (peak ${z.peakPm25}, ${sanitizePromptText(z.reason, 160)})`
-      )
-      .join("; ");
+    const safeCityTag = wrapUntrustedData("untrusted_city", airQuality.locationName, 100);
+    const safeZonesSummary = formatLockdownZonesSummary(airQuality.lockdownZones);
 
     const systemInstruction = [
       "You are VayuGuard AI, a helpful neighborly advisor helping everyday city families stay safe in winter smog.",

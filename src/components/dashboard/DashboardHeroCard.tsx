@@ -45,9 +45,7 @@ export function DashboardHeroCard({
               />
               Health Risk: {theme.label} ({theme.pm25RangeLabel})
             </span>
-            <span className="text-xs text-slate-500">
-              {scenario.regionLabel}
-            </span>
+            <span className="text-xs text-slate-500">{scenario.regionLabel}</span>
           </div>
 
           <div>
@@ -56,9 +54,7 @@ export function DashboardHeroCard({
             </h1>
             <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
               {theme.advisoryHeadline}{" "}
-              {scenario.civicAlert !== theme.advisoryHeadline
-                ? scenario.civicAlert
-                : ""}
+              {scenario.civicAlert !== theme.advisoryHeadline ? scenario.civicAlert : ""}
             </p>
           </div>
 
@@ -74,9 +70,7 @@ export function DashboardHeroCard({
                 >
                   {scenario.aqi}
                 </span>
-                <span className="text-[11px] font-medium text-slate-500">
-                  US AQI
-                </span>
+                <span className="text-[11px] font-medium text-slate-500">US AQI</span>
               </div>
               {scenario.europeanAqi !== undefined && (
                 <p className="mt-0.5 text-[11px] text-slate-600 font-mono tabular-nums">
@@ -109,9 +103,7 @@ export function DashboardHeroCard({
                 <span className="font-mono text-2xl font-bold tracking-tight tabular-nums text-slate-900">
                   ~{cigaretteEquivalent}
                 </span>
-                <span className="text-xs font-medium text-slate-600">
-                  cigs / day
-                </span>
+                <span className="text-xs font-medium text-slate-600">cigs / day</span>
               </div>
               <p className="mt-0.5 text-[11px] text-slate-600">
                 Like breathing smoke from ~{cigaretteEquivalent} cigarettes today

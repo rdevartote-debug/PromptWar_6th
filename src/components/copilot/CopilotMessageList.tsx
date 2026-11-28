@@ -9,10 +9,7 @@ interface CopilotMessageListProps {
   isStreaming: boolean;
 }
 
-export function CopilotMessageList({
-  messages,
-  isStreaming,
-}: CopilotMessageListProps) {
+export function CopilotMessageList({ messages, isStreaming }: CopilotMessageListProps) {
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -27,16 +24,8 @@ export function CopilotMessageList({
       : "";
 
   return (
-    <div
-      aria-busy={isStreaming}
-      className="flex-1 overflow-y-auto px-5 py-4 space-y-3"
-    >
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
+    <div aria-busy={isStreaming} className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {liveStatusText}
       </div>
       {messages.map((msg) => {

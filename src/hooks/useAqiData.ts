@@ -33,9 +33,7 @@ function getBrowserCoordinates(): Promise<{ lat: number; lon: number } | null> {
  * including client-side city caching, browser geolocation fallback, and
  * AbortController cancellation on rapid switches or unmount.
  */
-export function useAqiData(
-  initialScenarioId: ScenarioId = "delhi-winter-peak"
-): {
+export function useAqiData(initialScenarioId: ScenarioId = "delhi-winter-peak"): {
   selectedScenarioId: ScenarioId;
   scenario: AirQualityScenario;
   isLoadingLive: boolean;

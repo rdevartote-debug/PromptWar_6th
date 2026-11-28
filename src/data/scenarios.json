@@ -1,0 +1,76 @@
+{
+  "hourlyCurves": {
+    "delhi": {
+      "baseWind": 4,
+      "pm25": [
+        284, 296, 308, 322, 336, 344, 338, 325, 312, 286, 254, 232, 218, 206, 198, 202,
+        216, 238, 265, 288, 304, 316, 324, 312
+      ]
+    },
+    "lahore": {
+      "baseWind": 5,
+      "pm25": [
+        236, 244, 252, 260, 268, 264, 256, 248, 238, 218, 196, 178, 165, 158, 152, 156,
+        168, 188, 212, 228, 238, 246, 252, 244
+      ]
+    },
+    "bengaluru": {
+      "baseWind": 14,
+      "pm25": [
+        34, 35, 36, 37, 38, 41, 45, 48, 44, 39, 35, 32, 29, 27, 26, 28, 31, 35, 40, 43,
+        42, 39, 37, 35
+      ]
+    },
+    "liveFallback": {
+      "baseWind": 8,
+      "pm25": [
+        118, 124, 132, 141, 149, 146, 138, 129, 118, 102, 86, 72, 61, 54, 51, 55, 64, 78,
+        94, 108, 116, 122, 125, 119
+      ]
+    }
+  },
+  "cityFallbackCoords": {
+    "delhi ncr": {
+      "name": "Delhi NCR, India",
+      "region": "Indo-Gangetic Plain",
+      "lat": 28.6139,
+      "lon": 77.209,
+      "fallbackPm25": 218
+    },
+    "mumbai": {
+      "name": "Mumbai, India",
+      "region": "Konkan Coast",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "fallbackPm25": 48
+    },
+    "kolkata": {
+      "name": "Kolkata, India",
+      "region": "Lower Bengal Basin",
+      "lat": 22.5726,
+      "lon": 88.3639,
+      "fallbackPm25": 112
+    },
+    "lucknow": {
+      "name": "Lucknow, India",
+      "region": "Central Gangetic Plain",
+      "lat": 26.8467,
+      "lon": 80.9462,
+      "fallbackPm25": 164
+    },
+    "london": {
+      "name": "London, United Kingdom",
+      "region": "Greater London Basin",
+      "lat": 51.5072,
+      "lon": -0.1276,
+      "fallbackPm25": 11
+    },
+    "beijing": {
+      "name": "Beijing, China",
+      "region": "North China Plain",
+      "lat": 39.9042,
+      "lon": 116.4074,
+      "fallbackPm25": 54
+    }
+  }
+}

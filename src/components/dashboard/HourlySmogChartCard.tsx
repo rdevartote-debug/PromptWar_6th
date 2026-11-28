@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
-import { ThermometerSnowflake } from "lucide-react";
+import { WinterSmogDiagnosticStrip } from "@/components/dashboard/WinterSmogDiagnosticStrip";
 import { analyzeWinterSmogDynamics } from "@/lib/calculations";
 import type { AirQualityScenario, AqiTierTheme } from "@/lib/types";
 
@@ -32,17 +32,11 @@ const LazyHourlySmogAreaChart = dynamic(
  * Dashboard card displaying the 24-hour smog forecast with lazy-loaded Recharts chart
  * and screen-reader accessible plain-text summary.
  */
-export function HourlySmogChartCard({
-  scenario,
-  theme,
-}: HourlySmogChartCardProps) {
+export function HourlySmogChartCard({ scenario, theme }: HourlySmogChartCardProps) {
   const { bestWindow, lockdownZones } = scenario.ventilationAnalysis;
   const primaryLockdown = lockdownZones[0];
 
-  const winterDiagnostic = useMemo(
-    () => analyzeWinterSmogDynamics(scenario),
-    [scenario]
-  );
+  const winterDiagnostic = useMemo(() => analyzeWinterSmogDynamics(scenario), [scenario]);
 
   const { peakPoint, chartAriaLabel, milestoneRows } = useMemo(() => {
     const peak = scenario.hourlyTrend.reduce(
@@ -78,25 +72,19 @@ export function HourlySmogChartCard({
             Today&apos;s Hour-by-Hour Smog Forecast
           </h2>
           <p className="text-xs text-slate-600">
-            Green shows the best time to open windows; red shows peak smog hours when it&apos;s safer to stay indoors.
+            Green shows the best time to open windows; red shows peak smog hours when
+            it&apos;s safer to stay indoors.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-medium text-emerald-900">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 rounded-xs bg-emerald-600"
-            />
-            Best Time to Open Windows: {bestWindow.startHour}–
-            {bestWindow.endHour}
+            <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-emerald-600" />
+            Best Time to Open Windows: {bestWindow.startHour}–{bestWindow.endHour}
           </span>
           {primaryLockdown && (
             <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-medium text-rose-900">
-              <span
-                aria-hidden="true"
-                className="h-2 w-2 rounded-xs bg-rose-600"
-              />
+              <span aria-hidden="true" className="h-2 w-2 rounded-xs bg-rose-600" />
               Peak Smog — Stay Indoors: {primaryLockdown.startHour}–
               {primaryLockdown.endHour}
             </span>
@@ -114,59 +102,14 @@ export function HourlySmogChartCard({
         />
       </div>
 
-      <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="flex items-center gap-1.5">
-            <ThermometerSnowflake
-              className="h-4 w-4 text-slate-700"
-              aria-hidden="true"
-            />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-800">
-              Why Today&apos;s Smog Is Trapped
-            </span>
-          </div>
-          <span className="text-[11px] font-medium text-slate-600">
-            {winterDiagnostic.headline}
-          </span>
-        </div>
-
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          {winterDiagnostic.signals.map((sig) => (
-            <div
-              key={sig.id}
-              className="rounded-lg border border-slate-200/80 bg-white px-3 py-2.5"
-            >
-              <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[11px] font-semibold text-slate-800">
-                  {sig.label}
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                    sig.severity === "critical"
-                      ? "bg-rose-50 text-rose-800 border border-rose-200"
-                      : sig.severity === "high"
-                        ? "bg-amber-50 text-amber-900 border border-amber-200"
-                        : "bg-slate-100 text-slate-700 border border-slate-200"
-                  }`}
-                >
-                  {sig.value}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-slate-600 leading-snug">
-                {sig.detail}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
+      <WinterSmogDiagnosticStrip diagnostic={winterDiagnostic} />
 
       <div className="sr-only">
         <p>
-          Hourly PM2.5 summary for {scenario.locationName}: Peak smog is{" "}
-          {peakPoint.pm25} micrograms per cubic meter at {peakPoint.hour}.
-          Safest ventilation window is {bestWindow.startHour} to{" "}
-          {bestWindow.endHour} (average {bestWindow.avgPm25} micrograms per
-          cubic meter).
+          Hourly PM2.5 summary for {scenario.locationName}: Peak smog is {peakPoint.pm25}{" "}
+          micrograms per cubic meter at {peakPoint.hour}. Safest ventilation window is{" "}
+          {bestWindow.startHour} to {bestWindow.endHour} (average {bestWindow.avgPm25}{" "}
+          micrograms per cubic meter).
         </p>
         <table>
           <caption>Sampled 24-hour PM2.5 and AQI levels</caption>

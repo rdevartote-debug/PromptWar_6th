@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-export const SensitiveGroupSchema = z.enum([
+const SensitiveGroupSchema = z.enum([
   "children-under-10",
   "seniors-65-plus",
   "asthma-respiratory",
   "pregnant-members",
 ]);
 
-export const CommuteModeSchema = z.enum([
+const CommuteModeSchema = z.enum([
   "car",
   "two-wheeler",
   "public-transit",
@@ -15,24 +15,24 @@ export const CommuteModeSchema = z.enum([
   "work-from-home",
 ]);
 
-export const DwellingTypeSchema = z.enum(["apartment", "independent-house"]);
+const DwellingTypeSchema = z.enum(["apartment", "independent-house"]);
 
-export const CookingFuelSchema = z.enum(["lpg", "induction", "biomass"]);
+const CookingFuelSchema = z.enum(["lpg", "induction", "biomass"]);
 
-export const BudgetPreferenceSchema = z.enum([
+const BudgetPreferenceSchema = z.enum([
   "zero-cost-diy",
   "budget-friendly",
   "full-tech-hepa",
 ]);
 
-export const ScenarioIdSchema = z.enum([
+const ScenarioIdSchema = z.enum([
   "live",
   "delhi-winter-peak",
   "lahore-ncr-emergency",
   "bengaluru-moderate",
 ]);
 
-export const InversionRiskSchema = z.enum(["Low", "Moderate", "High", "Severe"]);
+const InversionRiskSchema = z.enum(["Low", "Moderate", "High", "Severe"]);
 
 export const HouseholdProfileSchema = z.object({
   totalMembers: z.number().int().min(1).max(20),
@@ -142,15 +142,20 @@ export const OpenMeteoWeatherResponseSchema = z.object({
 });
 
 /**
- * POST /api/ai/chat request schema (strict 500-char messages, max 20 turns).
+ * POST /api/ai/chat request schema (user messages <= 500 chars, assistant history <= 4000 chars, max 20 turns).
  */
 export const ChatRequestSchema = z.object({
   messages: z
     .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().trim().min(1).max(500),
-      })
+      z
+        .object({
+          role: z.enum(["user", "assistant"]),
+          content: z.string().trim().min(1).max(4000),
+        })
+        .refine(
+          (m) => (m.role === "user" ? m.content.length <= 500 : true),
+          "User messages must not exceed 500 characters."
+        )
     )
     .min(1)
     .max(20),
@@ -298,11 +303,7 @@ export const CommunityBriefRequestSchema = z.object({
     bestWindow: BestWindowSchema,
   }),
   participatingHouseholds: z.number().int().min(10).max(5000),
-  audience: z.enum([
-    "Combined Civic Notice",
-    "School & Parents",
-    "RWA & Neighborhood",
-  ]),
+  audience: z.enum(["Combined Civic Notice", "School & Parents", "RWA & Neighborhood"]),
   activePledges: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
   profile: z
     .object({

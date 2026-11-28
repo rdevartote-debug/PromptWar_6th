@@ -26,28 +26,19 @@ export async function validateJsonBody<T>(
 
   const contentLength = req.headers.get("content-length");
   if (contentLength && Number(contentLength) > MAX_BODY_BYTES) {
-    return NextResponse.json(
-      { error: "Request body too large." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Request body too large." }, { status: 400 });
   }
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
 
   const parsed = schema.safeParse(rawBody);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: invalidPayloadMessage },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: invalidPayloadMessage }, { status: 400 });
   }
 
   return { data: parsed.data };
@@ -79,7 +70,7 @@ export function jsonResponse<T>(
   }
 ): NextResponse {
   const res = NextResponse.json(data, { status: opts?.status ?? 200 });
-  res.headers.set("Cache-Control", opts?.cacheControl ?? "no-store");
+  res.headers.set("Cache-Control", opts?.cacheControl ?? "no-store, max-age=0");
   if (opts?.headers) {
     for (const [k, v] of Object.entries(opts.headers)) {
       res.headers.set(k, v);

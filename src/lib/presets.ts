@@ -1,13 +1,8 @@
-import {
-  analyzeVentilationAndLockdown,
-  calculateAqiFromPm25,
-} from "./calculations";
+import scenariosData from "@/data/scenarios.json";
+import { analyzeVentilationAndLockdown, calculateAqiFromPm25 } from "./calculations";
 import type { AirQualityScenario, HourlyAqiPoint, ScenarioId } from "./types";
 
-function build24HourCurve(
-  hourlyPm25: number[],
-  baseWind: number
-): HourlyAqiPoint[] {
+function build24HourCurve(hourlyPm25: number[], baseWind: number): HourlyAqiPoint[] {
   return hourlyPm25.map((pm25, hourIdx) => {
     const hour = `${String(hourIdx).padStart(2, "0")}:00`;
     const windBump = hourIdx >= 12 && hourIdx <= 16 ? 5 : hourIdx <= 7 ? -1 : 0;
@@ -22,41 +17,23 @@ function build24HourCurve(
 }
 
 const DELHI_HOURLY = build24HourCurve(
-  [
-    284, 296, 308, 322, 336, 344, 338, 325, 312, 286, 254, 232, 218, 206, 198,
-    202, 216, 238, 265, 288, 304, 316, 324, 312,
-  ],
-  4
+  scenariosData.hourlyCurves.delhi.pm25,
+  scenariosData.hourlyCurves.delhi.baseWind
 );
-
 const LAHORE_HOURLY = build24HourCurve(
-  [
-    236, 244, 252, 260, 268, 264, 256, 248, 238, 218, 196, 178, 165, 158, 152,
-    156, 168, 188, 212, 228, 238, 246, 252, 244,
-  ],
-  5
+  scenariosData.hourlyCurves.lahore.pm25,
+  scenariosData.hourlyCurves.lahore.baseWind
 );
-
 const BENGALURU_HOURLY = build24HourCurve(
-  [
-    34, 35, 36, 37, 38, 41, 45, 48, 44, 39, 35, 32, 29, 27, 26, 28, 31, 35, 40,
-    43, 42, 39, 37, 35,
-  ],
-  14
+  scenariosData.hourlyCurves.bengaluru.pm25,
+  scenariosData.hourlyCurves.bengaluru.baseWind
 );
-
 const LIVE_FALLBACK_HOURLY = build24HourCurve(
-  [
-    118, 124, 132, 141, 149, 146, 138, 129, 118, 102, 86, 72, 61, 54, 51, 55,
-    64, 78, 94, 108, 116, 122, 125, 119,
-  ],
-  8
+  scenariosData.hourlyCurves.liveFallback.pm25,
+  scenariosData.hourlyCurves.liveFallback.baseWind
 );
 
-export const SCENARIO_PRESETS: Record<
-  Exclude<ScenarioId, "live">,
-  AirQualityScenario
-> = {
+export const SCENARIO_PRESETS: Record<Exclude<ScenarioId, "live">, AirQualityScenario> = {
   "delhi-winter-peak": {
     id: "delhi-winter-peak",
     shortLabel: "Delhi Winter Peak",
@@ -190,8 +167,7 @@ export const LIVE_FALLBACK_SCENARIO: AirQualityScenario = {
   ventilationAnalysis: analyzeVentilationAndLockdown(LIVE_FALLBACK_HOURLY),
   civicAlert:
     "Live local air readings are active. Switch scenarios anytime to test how your home plan adapts.",
-  schoolAdvisory:
-    "Keep outdoor play short during the morning rush; afternoon is safer.",
+  schoolAdvisory: "Keep outdoor play short during the morning rush; afternoon is safer.",
   updatedAtLabel: "Backup Local Readings",
   source: "live-fallback",
 };
@@ -202,70 +178,4 @@ export const LIVE_FALLBACK_SCENARIO: AirQualityScenario = {
 export const CITY_FALLBACK_COORDS: Record<
   string,
   { name: string; region: string; lat: number; lon: number; fallbackPm25: number }
-> = {
-  "delhi ncr": {
-    name: "Delhi NCR, India",
-    region: "Indo-Gangetic Plain",
-    lat: 28.6139,
-    lon: 77.209,
-    fallbackPm25: 218,
-  },
-  mumbai: {
-    name: "Mumbai, India",
-    region: "Konkan Coast",
-    lat: 19.076,
-    lon: 72.8777,
-    fallbackPm25: 48,
-  },
-  kolkata: {
-    name: "Kolkata, India",
-    region: "Lower Bengal Basin",
-    lat: 22.5726,
-    lon: 88.3639,
-    fallbackPm25: 112,
-  },
-  lucknow: {
-    name: "Lucknow, India",
-    region: "Central Gangetic Plain",
-    lat: 26.8467,
-    lon: 80.9462,
-    fallbackPm25: 164,
-  },
-  london: {
-    name: "London, United Kingdom",
-    region: "Greater London Basin",
-    lat: 51.5072,
-    lon: -0.1276,
-    fallbackPm25: 11,
-  },
-  beijing: {
-    name: "Beijing, China",
-    region: "North China Plain",
-    lat: 39.9042,
-    lon: 116.4074,
-    fallbackPm25: 54,
-  },
-};
-
-export const SCENARIO_OPTIONS: Array<{
-  id: ScenarioId;
-  label: string;
-  badgeAqi?: number;
-}> = [
-  { id: "live", label: "Live Location" },
-  {
-    id: "delhi-winter-peak",
-    label: "Delhi Winter Peak [AQI 448]",
-    badgeAqi: 448,
-  },
-  {
-    id: "lahore-ncr-emergency",
-    label: "Lahore/NCR Smog Emergency [AQI 385]",
-    badgeAqi: 385,
-  },
-  {
-    id: "bengaluru-moderate",
-    label: "Bengaluru Moderate [AQI 112]",
-    badgeAqi: 112,
-  },
-];
+> = scenariosData.cityFallbackCoords;

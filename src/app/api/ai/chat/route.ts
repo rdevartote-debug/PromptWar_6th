@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { validateJsonBody, withRateLimit } from "@/lib/api-utils";
+import { formatLockdownZonesSummary } from "@/lib/aqi-payload";
 import { getAqiTierTheme, getCigaretteEquivalent } from "@/lib/calculations";
-import {
-  generateStreamWithModelFallback,
-  isGeminiConfigured,
-} from "@/lib/gemini";
+import { generateStreamWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
 import {
   BUDGET_LABELS,
   COMMUTE_MODE_LABELS,
@@ -18,12 +16,11 @@ import {
   wrapUntrustedData,
 } from "@/lib/schemas";
 
-function buildFallbackChatText(
-  input: z.infer<typeof ChatRequestSchema>
-): string {
+type ChatInput = z.infer<typeof ChatRequestSchema>;
+
+function buildFallbackChatText(input: ChatInput): string {
   const { messages, airQuality, profile } = input;
-  const lastQuestion =
-    messages[messages.length - 1]?.content.toLowerCase() ?? "";
+  const lastQuestion = messages[messages.length - 1]?.content.toLowerCase() ?? "";
   const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
   const cigs = getCigaretteEquivalent(airQuality.pm25);
   const { bestWindow } = airQuality;
@@ -49,6 +46,31 @@ function buildFallbackChatText(
       `- **Cold air acts like a lid:** Once the sun goes down, the ground cools fast and chills the air near street level, trapping traffic and cooking smoke close to where we breathe.`,
       `- **Light winds (${airQuality.windKmh} km/h):** With calm evening wind, smoke from cars, scooters, and stoves lingers instead of blowing away.`,
       `- **What to do:** Shut all windows by 5:30 PM, and save opening windows for **${bestWindow.startHour}–${bestWindow.endHour}** when afternoon sun warms the air and clears haze.`,
+    ].join("\n");
+  }
+
+  if (
+    lastQuestion.includes("park") ||
+    lastQuestion.includes("outside") ||
+    lastQuestion.includes("play")
+  ) {
+    return [
+      `### Outdoor & Park Timing Today (${airQuality.locationName} · AQI ${airQuality.aqi})`,
+      `- **Best window:** If air is moderate, keep outdoor play brief around **${bestWindow.startHour}–${bestWindow.endHour}** (~${bestWindow.avgPm25} µg/m³). ${airQuality.pm25 > 120 ? "Because smog is severe today, skip outdoor park play and keep kids indoors." : ""}`,
+      `- **Why:** Cold morning and evening air traps heavy smoke at kid height, while midday warmth lifts some haze.`,
+    ].join("\n");
+  }
+
+  if (
+    lastQuestion.includes("scooter") ||
+    lastQuestion.includes("two-wheeler") ||
+    lastQuestion.includes("mask") ||
+    lastQuestion.includes("commute")
+  ) {
+    return [
+      `### Safer Commute & Mask Guide (AQI ${airQuality.aqi} · ${tier.label})`,
+      `- **Masking:** ${tier.maskGuidance}`,
+      `- **On two-wheelers or walks:** Wear clear riding glasses to block eye irritation and leave space behind bus/truck tailpipes at red lights.`,
     ].join("\n");
   }
 
@@ -81,9 +103,74 @@ function streamTextAsResponse(
   return new Response(stream, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
+      "Cache-Control": "no-store, max-age=0",
       "X-Vayuguard-Mode": mode,
       ...(model ? { "X-Vayuguard-Model": model } : {}),
+    },
+  });
+}
+
+function buildChatSystemInstruction(input: ChatInput): string {
+  const { airQuality, profile } = input;
+  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
+  const sensitiveLabels = SENSITIVE_GROUP_OPTIONS.filter((g) =>
+    profile.sensitiveGroups.includes(g.id)
+  ).map((g) => g.label);
+
+  const hourlyCompact =
+    airQuality.hourlySample
+      ?.filter((_, idx) => idx % 3 === 0)
+      .map((pt) => `${sanitizePromptText(pt.hour, 20)}:${pt.pm25}µg/m³`)
+      .join(", ") ?? "24h profile active";
+
+  const safeCityTag = wrapUntrustedData("untrusted_city", airQuality.locationName, 100);
+  const safeZonesSummary = formatLockdownZonesSummary(airQuality.lockdownZones);
+
+  return [
+    "You are 'Ask VayuGuard', a warm, practical neighborly air-safety guide for everyday city families.",
+    PROMPT_INJECTION_GUARD,
+    "TONE & CLARITY RULES:",
+    "1. Write in plain, everyday language (8th-grade reading level) using clean markdown bullets and **bold** timings. Avoid heavy jargon like 'thermal inversion', 'particulate resuspension', or 'infiltration rate'; if mentioning a science idea, explain it in one simple sentence (e.g., 'Cold night air traps smog near the ground').",
+    "2. Anchor advice to real daily moments (e.g., 'Before the 7:30 AM school run', 'While cooking dinner/tadka', 'On your evening scooter ride', 'Do wet mopping instead of dry sweeping', 'Place a rolled damp towel along the bottom gap of your main door').",
+    "3. Action-first structure: tell the user WHAT to do, HOW to do it, and WHY it helps in 1–2 short sentences.",
+    "4. NEVER diagnose medical conditions or prescribe medicine. If someone mentions wheezing, chest tightness, or trouble breathing, advise seeing a doctor right away.",
+    "",
+    "LIVE CONTEXT:",
+    `- City/Location: ${safeCityTag}`,
+    `- Current AQI: ${airQuality.aqi} (${tier.label}), PM2.5: ${airQuality.pm25} µg/m³, PM10: ${airQuality.pm10} µg/m³`,
+    `- Weather: Wind ${airQuality.windKmh} km/h, Winter smog dynamics: ${airQuality.inversionRisk} thermal inversion / stagnant cold-air trapping (holding biomass & tailpipe PM2.5 near street level)`,
+    `- Today's Windows: Best time to open windows ${sanitizePromptText(airQuality.bestWindow.startHour, 20)}–${sanitizePromptText(airQuality.bestWindow.endHour, 20)} (avg ${airQuality.bestWindow.avgPm25} µg/m³); Stay-indoors peaks: ${safeZonesSummary}; Hourly trend: ${hourlyCompact}`,
+    `- Family Profile: ${profile.totalMembers} people; Sensitive members: ${sensitiveLabels.join(", ") || "None listed"}; Commute: ${COMMUTE_MODE_LABELS[profile.commuteMode]}; Home: ${profile.dwellingType}, stove: ${profile.cookingFuel}, owns purifier: ${profile.ownsAirPurifier}, cross-ventilation: ${profile.hasCrossVentilation}; Budget: ${BUDGET_LABELS[profile.budgetPreference]}.`,
+  ].join("\n");
+}
+
+function createGeminiTextStream(
+  streamResult: NonNullable<Awaited<ReturnType<typeof generateStreamWithModelFallback>>>
+): Response {
+  const encoder = new TextEncoder();
+  const readable = new ReadableStream({
+    async start(controller) {
+      try {
+        if (streamResult.firstChunk?.text) {
+          controller.enqueue(encoder.encode(streamResult.firstChunk.text));
+        }
+        for await (const chunk of streamResult.stream) {
+          if (chunk.text) controller.enqueue(encoder.encode(chunk.text));
+        }
+      } catch (err) {
+        console.error("Streaming interrupted:", err);
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(readable, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store, max-age=0",
+      "X-Vayuguard-Mode": "gemini",
+      "X-Vayuguard-Model": streamResult.model,
     },
   });
 }
@@ -106,111 +193,31 @@ export async function POST(request: Request) {
 
   const input = validatedBody.data;
   try {
-    const { messages, airQuality, profile } = input;
-    const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
-
-    const sensitiveLabels = SENSITIVE_GROUP_OPTIONS.filter((g) =>
-      profile.sensitiveGroups.includes(g.id)
-    ).map((g) => g.label);
-
-    const hourlyCompact =
-      airQuality.hourlySample
-        ?.filter((_, idx) => idx % 3 === 0)
-        .map(
-          (pt) => `${sanitizePromptText(pt.hour, 20)}:${pt.pm25}µg/m³`
-        )
-        .join(", ") ?? "24h profile active";
-
     if (!isGeminiConfigured()) {
-      return streamTextAsResponse(
-        buildFallbackChatText(input),
-        "demo-fallback"
-      );
+      return streamTextAsResponse(buildFallbackChatText(input), "demo-fallback");
     }
 
-    const safeCityTag = wrapUntrustedData(
-      "untrusted_city",
-      airQuality.locationName,
-      100
-    );
-    const safeZonesSummary = airQuality.lockdownZones
-      .map(
-        (z) =>
-          `${sanitizePromptText(z.startHour, 20)}-${sanitizePromptText(z.endHour, 20)} (peak ${z.peakPm25}, ${sanitizePromptText(z.reason, 160)})`
-      )
-      .join("; ");
-
-    const systemInstruction = [
-      "You are 'Ask VayuGuard', a warm, practical neighborly air-safety guide for everyday city families.",
-      PROMPT_INJECTION_GUARD,
-      "TONE & CLARITY RULES:",
-      "1. Write in plain, everyday language (8th-grade reading level) using clean markdown bullets and **bold** timings. Avoid heavy jargon like 'thermal inversion', 'particulate resuspension', or 'infiltration rate'; if mentioning a science idea, explain it in one simple sentence (e.g., 'Cold night air traps smog near the ground').",
-      "2. Anchor advice to real daily moments (e.g., 'Before the 7:30 AM school run', 'While cooking dinner/tadka', 'On your evening scooter ride', 'Do wet mopping instead of dry sweeping', 'Place a rolled damp towel along the bottom gap of your main door').",
-      "3. Action-first structure: tell the user WHAT to do, HOW to do it, and WHY it helps in 1–2 short sentences.",
-      "4. NEVER diagnose medical conditions or prescribe medicine. If someone mentions wheezing, chest tightness, or trouble breathing, advise seeing a doctor right away.",
-      "",
-      "LIVE CONTEXT:",
-      `- City/Location: ${safeCityTag}`,
-      `- Current AQI: ${airQuality.aqi} (${tier.label}), PM2.5: ${airQuality.pm25} µg/m³, PM10: ${airQuality.pm10} µg/m³`,
-      `- Weather: Wind ${airQuality.windKmh} km/h, Winter smog dynamics: ${airQuality.inversionRisk} thermal inversion / stagnant cold-air trapping (holding biomass & tailpipe PM2.5 near street level)`,
-      `- Today's Windows: Best time to open windows ${sanitizePromptText(airQuality.bestWindow.startHour, 20)}–${sanitizePromptText(airQuality.bestWindow.endHour, 20)} (avg ${airQuality.bestWindow.avgPm25} µg/m³); Stay-indoors peaks: ${safeZonesSummary}; Hourly trend: ${hourlyCompact}`,
-      `- Family Profile: ${profile.totalMembers} people; Sensitive members: ${sensitiveLabels.join(", ") || "None listed"}; Commute: ${COMMUTE_MODE_LABELS[profile.commuteMode]}; Home: ${profile.dwellingType}, stove: ${profile.cookingFuel}, owns purifier: ${profile.ownsAirPurifier}, cross-ventilation: ${profile.hasCrossVentilation}; Budget: ${BUDGET_LABELS[profile.budgetPreference]}.`,
-    ].join("\n");
-
-    const contents = messages.map((m) => ({
+    const contents = input.messages.map((m) => ({
       role: m.role === "assistant" ? ("model" as const) : ("user" as const),
       parts: [
         {
           text:
             m.role === "user"
               ? wrapUntrustedData("untrusted_user_input", m.content, 500)
-              : sanitizePromptText(m.content, 500),
+              : sanitizePromptText(m.content, 4000),
         },
       ],
     }));
 
     const streamResult = await generateStreamWithModelFallback({
       contents,
-      systemInstruction,
+      systemInstruction: buildChatSystemInstruction(input),
       temperature: 0.35,
     });
 
-    if (!streamResult) {
-      return streamTextAsResponse(
-        buildFallbackChatText(input),
-        "demo-fallback"
-      );
-    }
-
-    const encoder = new TextEncoder();
-    const readable = new ReadableStream({
-      async start(controller) {
-        try {
-          if (streamResult.firstChunk?.text) {
-            controller.enqueue(encoder.encode(streamResult.firstChunk.text));
-          }
-          for await (const chunk of streamResult.stream) {
-            const chunkText = chunk.text;
-            if (chunkText) {
-              controller.enqueue(encoder.encode(chunkText));
-            }
-          }
-        } catch (err) {
-          console.error("Streaming interrupted:", err);
-        } finally {
-          controller.close();
-        }
-      },
-    });
-
-    return new Response(readable, {
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Vayuguard-Mode": "gemini",
-        "X-Vayuguard-Model": streamResult.model,
-      },
-    });
+    return streamResult
+      ? createGeminiTextStream(streamResult)
+      : streamTextAsResponse(buildFallbackChatText(input), "demo-fallback");
   } catch (error) {
     console.error("Unexpected chat route error:", error);
     return Response.json({ error: "Internal server error" }, { status: 500 });

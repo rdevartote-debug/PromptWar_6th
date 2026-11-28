@@ -13,12 +13,7 @@ import {
 } from "lucide-react";
 import { ProfileBudgetSection } from "@/components/profile/ProfileBudgetSection";
 import { COMMUTE_MODE_LABELS } from "@/lib/profile";
-import type {
-  CommuteMode,
-  CookingFuel,
-  DwellingType,
-  FamilyProfile,
-} from "@/lib/types";
+import type { CommuteMode, CookingFuel, DwellingType, FamilyProfile } from "@/lib/types";
 
 interface ProfileCommuteHomeBudgetProps {
   draft: FamilyProfile;
@@ -116,9 +111,7 @@ export function ProfileCommuteHomeBudget({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-slate-500">
-              Dwelling Type
-            </p>
+            <p className="text-[11px] font-medium text-slate-500">Dwelling Type</p>
             <div className="grid grid-cols-2 gap-2">
               {DWELLING_OPTIONS.map((d) => {
                 const Icon = d.icon;

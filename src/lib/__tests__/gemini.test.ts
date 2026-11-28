@@ -69,6 +69,7 @@ describe("gemini.ts — configuration & model fallback", () => {
   });
 
   it("returns null when all candidate models fail", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     process.env.GEMINI_API_KEY = "AIzaTestKey123";
     generateContentMock.mockRejectedValue(new Error("Service unavailable"));
 
@@ -77,9 +78,11 @@ describe("gemini.ts — configuration & model fallback", () => {
       systemInstruction: "sys",
     });
     expect(res).toBeNull();
+    errSpy.mockRestore();
   });
 
   it("streams response and falls back on stream failure", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     process.env.GEMINI_API_KEY = "AIzaTestKey123";
 
     async function* mockChunks() {
@@ -106,5 +109,6 @@ describe("gemini.ts — configuration & model fallback", () => {
       systemInstruction: "sys",
     });
     expect(failed).toBeNull();
+    errSpy.mockRestore();
   });
 });

@@ -4,11 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { PLEDGE_CATEGORIES } from "@/lib/constants";
-import type {
-  AirQualityScenario,
-  CommunityPledge,
-  PledgeCategory,
-} from "@/lib/types";
+import type { AirQualityScenario, CommunityPledge, PledgeCategory } from "@/lib/types";
 
 interface CreatePledgeFormProps {
   scenario: AirQualityScenario;
@@ -29,8 +25,7 @@ export function CreatePledgeForm({
   onCreate,
 }: CreatePledgeFormProps) {
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] =
-    useState<PledgeCategory>("Mobility & Carpool");
+  const [newCategory, setNewCategory] = useState<PledgeCategory>("Mobility & Carpool");
   const [newNeighborhood, setNewNeighborhood] = useState("");
   const [newImpactTag, setNewImpactTag] = useState("");
   const [newDescription, setNewDescription] = useState("");
@@ -117,9 +112,7 @@ export function CreatePledgeForm({
           <select
             id="pledge-category"
             value={newCategory}
-            onChange={(e) =>
-              setNewCategory(resolvePledgeCategory(e.target.value))
-            }
+            onChange={(e) => setNewCategory(resolvePledgeCategory(e.target.value))}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
           >
             {PLEDGE_CATEGORIES.map((cat) => (

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { motion } from "framer-motion";
 import {
   Compass,
@@ -10,11 +9,9 @@ import {
   Users,
   Wind,
 } from "lucide-react";
-import {
-  MobileBottomNav,
-  type NavTabItem,
-} from "@/components/nav/MobileBottomNav";
+import { MobileBottomNav, type NavTabItem } from "@/components/nav/MobileBottomNav";
 import { TopNavControls } from "@/components/nav/TopNavControls";
+import { useTablistKeyboard } from "@/hooks/useTablistKeyboard";
 import { getAqiTierTheme } from "@/lib/calculations";
 import type {
   AirQualityScenario,
@@ -78,30 +75,10 @@ export function TopNav({
   onRefreshLive,
 }: TopNavProps) {
   const theme = getAqiTierTheme(scenario.aqi, scenario.pollutants.pm25);
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  function handleTabKeyDown(
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) {
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowRight") {
-      nextIndex = (index + 1) % NAV_TABS.length;
-    } else if (event.key === "ArrowLeft") {
-      nextIndex = (index - 1 + NAV_TABS.length) % NAV_TABS.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = NAV_TABS.length - 1;
-    }
-    if (nextIndex === null) return;
-    event.preventDefault();
-    const targetTab = NAV_TABS[nextIndex];
-    if (targetTab) {
-      onSelectTab(targetTab.id);
-      tabRefs.current[nextIndex]?.focus();
-    }
-  }
+  const { setTabRef, handleKeyDown: handleTabKeyDown } = useTablistKeyboard(
+    NAV_TABS,
+    onSelectTab
+  );
 
   return (
     <>
@@ -171,9 +148,7 @@ export function TopNav({
                     return (
                       <button
                         key={tab.id}
-                        ref={(el) => {
-                          tabRefs.current[index] = el;
-                        }}
+                        ref={setTabRef(index)}
                         id={`tab-${tab.id}`}
                         type="button"
                         role="tab"
@@ -182,10 +157,11 @@ export function TopNav({
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => onSelectTab(tab.id)}
                         onKeyDown={(e) => handleTabKeyDown(e, index)}
-                        className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium active:scale-[0.98] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${isActive
-                          ? "text-white"
-                          : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
-                          }`}
+                        className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium active:scale-[0.98] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${
+                          isActive
+                            ? "text-white"
+                            : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
+                        }`}
                       >
                         {isActive && (
                           <motion.span

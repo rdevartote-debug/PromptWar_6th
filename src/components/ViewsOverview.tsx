@@ -23,10 +23,7 @@ interface ViewsOverviewProps {
 
 function PanelSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      className="space-y-4 animate-pulse"
-    >
+    <div aria-busy="true" className="space-y-4 animate-pulse">
       <div className="h-36 rounded-2xl border border-slate-200 bg-white" />
       <div className="grid gap-4 md:grid-cols-2">
         <div className="h-44 rounded-2xl border border-slate-200 bg-white" />
@@ -37,26 +34,17 @@ function PanelSkeleton() {
 }
 
 const LazyDailyRoutineView = dynamic(
-  () =>
-    import("@/components/DailyRoutineView").then(
-      (mod) => mod.DailyRoutineView
-    ),
+  () => import("@/components/DailyRoutineView").then((mod) => mod.DailyRoutineView),
   { ssr: false, loading: () => <RoutineSkeleton /> }
 );
 
 const LazyIndoorAirLabView = dynamic(
-  () =>
-    import("@/components/IndoorAirLabView").then(
-      (mod) => mod.IndoorAirLabView
-    ),
+  () => import("@/components/IndoorAirLabView").then((mod) => mod.IndoorAirLabView),
   { ssr: false, loading: () => <PanelSkeleton /> }
 );
 
 const LazyCommunityShieldView = dynamic(
-  () =>
-    import("@/components/CommunityShieldView").then(
-      (mod) => mod.CommunityShieldView
-    ),
+  () => import("@/components/CommunityShieldView").then((mod) => mod.CommunityShieldView),
   { ssr: false, loading: () => <PanelSkeleton /> }
 );
 
@@ -128,10 +116,7 @@ export function ViewsOverview({
 
         {activeTab === "community-shield" && (
           <SectionErrorBoundary title="Community Shield could not be displayed.">
-            <LazyCommunityShieldView
-              scenario={scenario}
-              familyProfile={familyProfile}
-            />
+            <LazyCommunityShieldView scenario={scenario} familyProfile={familyProfile} />
           </SectionErrorBoundary>
         )}
 
@@ -148,7 +133,8 @@ export function ViewsOverview({
                       Personalize VayuGuard for your household
                     </p>
                     <p className="text-xs text-slate-600">
-                      Set your city, sensitive family members, commute mode, and indoor purifier setup for tailored risk alerts.
+                      Set your city, sensitive family members, commute mode, and indoor
+                      purifier setup for tailored risk alerts.
                     </p>
                   </div>
                 </div>

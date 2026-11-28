@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
         "error",
         { prefer: "type-imports", fixStyle: "separate-type-imports" },
       ],
+      "no-console": ["error", { allow: ["error"] }],
+      complexity: ["warn", 10],
+      "max-depth": ["warn", 3],
     },
   },
   // Override default ignores of eslint-config-next.

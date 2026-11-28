@@ -51,9 +51,7 @@ describe("GET /api/aqi route handler", () => {
     const fetchSpy = vi.fn();
     globalThis.fetch = fetchSpy;
 
-    const req = new Request(
-      "http://localhost/api/aqi?scenario=delhi-winter-peak"
-    );
+    const req = new Request("http://localhost/api/aqi?scenario=delhi-winter-peak");
     const res = await getAqiHandler(req);
 
     expect(res.status).toBe(200);
@@ -96,9 +94,7 @@ describe("GET /api/aqi route handler", () => {
               { length: 24 },
               (_, i) => `2026-01-15T${String(i).padStart(2, "0")}:00`
             ),
-            pm2_5: Array.from({ length: 24 }, (_, i) =>
-              i >= 13 && i <= 15 ? 45 : 110
-            ),
+            pm2_5: Array.from({ length: 24 }, (_, i) => (i >= 13 && i <= 15 ? 45 : 110)),
             us_aqi: Array.from({ length: 24 }, (_, i) =>
               i >= 13 && i <= 15 ? 124 : 179
             ),

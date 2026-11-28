@@ -1,0 +1,70 @@
+{
+  "myths": [
+    {
+      "myth": "Indoor houseplants (Snake Plant, Areca Palm) can purify a room during severe winter smog.",
+      "fact": "NASA's clean-air chamber tests used tightly sealed boxes with the equivalent of hundreds of plants per square meter. Real living rooms exchange air far too quickly for plants to remove meaningful PM2.5 — active HEPA or DIY Corsi-Rosenthal filtration is thousands of times more effective."
+    },
+    {
+      "myth": "Cloth masks, scarves, or loose surgical masks protect against PM2.5 smog.",
+      "fact": "PM2.5 particles are ≤2.5 microns — ~30× smaller than a human hair — and pass straight through woven cotton and loose gaps around surgical masks. Only electrostatic N95, KN95, FFP2, or N99 respirators with a tight nose-bridge seal filter ≥95% of fine soot."
+    },
+    {
+      "myth": "Burning incense (agarbatti), dhoop, or scented candles freshens stale winter indoor air.",
+      "fact": "Incense sticks and paraffin candles release heavy bursts of ultrafine PM2.5, polycyclic aromatic hydrocarbons, and VOCs, often spiking closed-room PM2.5 past 500 µg/m³ for hours."
+    },
+    {
+      "myth": "Opening windows early in the morning brings in crisp, clean air.",
+      "fact": "During winter, cold air traps pollutants near ground level between 04:00 and 09:00 AM. Wait for afternoon sunshine (typically 13:00–16:00) for brief cross-ventilation."
+    }
+  ],
+  "pledges": [
+    {
+      "id": "pledge-school-carpool",
+      "title": "School-Run Carpool Pod",
+      "category": "Mobility & Carpool",
+      "neighborhood": "Sector & School Gate Corridor",
+      "description": "Pair 3–4 nearby families for the 7:30 AM school drop-off so fewer cars idle outside the school gate.",
+      "participants": 48,
+      "joined": false,
+      "impactTag": "Cuts smoke outside school gates",
+      "personalHealthImpact": "Kids and parents breathe ~18% less exhaust smoke waiting at the school gate.",
+      "environmentalImpact": "Avoids ~3.2 kg CO₂ and ~4.8 g tailpipe PM2.5 per family each school day."
+    },
+    {
+      "id": "pledge-waste-watch",
+      "title": "Zero Open-Waste Burning Watch",
+      "category": "Waste & Burning Watch",
+      "neighborhood": "Park Perimeter & Market Lanes",
+      "description": "Agree to zero dry-leaf, trash, or night bonfire burning; put garden trimmings in compost bins and alert RWA guards if smoke starts.",
+      "participants": 63,
+      "joined": false,
+      "impactTag": "Stops sudden toxic smoke plumes",
+      "personalHealthImpact": "Prevents sudden toxic smoke spikes from drifting into nearby ground-floor bedrooms.",
+      "environmentalImpact": "Stops ~15–25 g of biomass PM2.5 soot and black carbon per unburned pile."
+    },
+    {
+      "id": "pledge-wet-sprinkling",
+      "title": "Apartment Dust-Suppression Wet-Sprinkling Drive",
+      "category": "Dust Suppression",
+      "neighborhood": "Driveways & Construction Edges",
+      "description": "Sprinkle water on society driveways each morning and use wet mops or wet-sweeping instead of dry brooms so dust stays down.",
+      "participants": 34,
+      "joined": false,
+      "impactTag": "Keeps road dust out of the air",
+      "personalHealthImpact": "Cuts coarse street dust (PM10) breathed during morning walks by ~25%.",
+      "environmentalImpact": "Traps settled heavy road dust on surfaces before wind and tires kick it airborne."
+    },
+    {
+      "id": "pledge-sensor-network",
+      "title": "Shared Air-Quality Sensor Network",
+      "category": "Air Monitoring",
+      "neighborhood": "Block Rooftops & School Yards",
+      "description": "Share a few block air monitors across nearby homes and schools to warn parents right before evening smog settles in.",
+      "participants": 29,
+      "joined": false,
+      "impactTag": "Early alerts for families",
+      "personalHealthImpact": "Gives families a 15-minute warning to shut windows and shift kids indoors.",
+      "environmentalImpact": "Pinpoints local burning or idling hotspots so RWA teams can stop them fast."
+    }
+  ]
+}

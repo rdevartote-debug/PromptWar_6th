@@ -31,13 +31,8 @@ export async function POST(request: Request) {
 
   const input = validatedBody.data;
   try {
-    const {
-      airQuality,
-      participatingHouseholds,
-      audience,
-      activePledges,
-      profile,
-    } = input;
+    const { airQuality, participatingHouseholds, audience, activePledges, profile } =
+      input;
     const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
 
     const sensitiveList =
@@ -52,11 +47,7 @@ export async function POST(request: Request) {
       ? BUDGET_LABELS[profile.budgetPreference]
       : "Zero-cost & Budget-friendly";
 
-    const safeCityTag = wrapUntrustedData(
-      "untrusted_city",
-      airQuality.locationName,
-      100
-    );
+    const safeCityTag = wrapUntrustedData("untrusted_city", airQuality.locationName, 100);
     const safePledgesTag =
       activePledges && activePledges.length > 0
         ? activePledges

@@ -34,6 +34,10 @@ const SECURITY_HEADERS = [
       "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+  {
     key: "Content-Security-Policy",
     value: CONTENT_SECURITY_POLICY,
   },

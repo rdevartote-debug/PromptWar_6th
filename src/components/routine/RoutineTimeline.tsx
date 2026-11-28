@@ -42,7 +42,8 @@ export function RoutineTimeline({ timeBlocks }: RoutineTimelineProps) {
             Hour-by-Hour Family Schedule
           </h2>
           <p className="text-xs text-slate-500">
-            Built around your commute, family health needs, and when outside smog rises or clears
+            Built around your commute, family health needs, and when outside smog rises or
+            clears
           </p>
         </div>
         <Clock className="h-4 w-4 text-slate-400" />
@@ -101,9 +102,7 @@ export function RoutineTimeline({ timeBlocks }: RoutineTimelineProps) {
                       "Lowers the amount of winter smog your family breathes during this window."}
                   </p>
                   <p className="text-slate-600">
-                    <strong className="text-emerald-800">
-                      Environmental Impact:
-                    </strong>{" "}
+                    <strong className="text-emerald-800">Environmental Impact:</strong>{" "}
                     {block.directImpact?.environmental ??
                       "Reduces local tailpipe exhaust, cooking smoke, or wasted home energy."}
                   </p>

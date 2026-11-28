@@ -1,28 +1,11 @@
-export type AqiSeverity =
-  | "good"
-  | "moderate"
-  | "poor"
-  | "very-poor"
-  | "severe-plus";
+export type AqiSeverity = "good" | "moderate" | "poor" | "very-poor" | "severe-plus";
 
-export type HealthRiskTierLabel =
-  | "Good"
-  | "Moderate"
-  | "Poor"
-  | "Very Poor"
-  | "Severe+";
+type HealthRiskTierLabel = "Good" | "Moderate" | "Poor" | "Very Poor" | "Severe+";
 
 export type ScenarioId =
-  | "live"
-  | "delhi-winter-peak"
-  | "lahore-ncr-emergency"
-  | "bengaluru-moderate";
+  "live" | "delhi-winter-peak" | "lahore-ncr-emergency" | "bengaluru-moderate";
 
-export type NavTabId =
-  | "dashboard"
-  | "routine"
-  | "indoor-lab"
-  | "community-shield";
+export type NavTabId = "dashboard" | "routine" | "indoor-lab" | "community-shield";
 
 export interface AqiTierTheme {
   severity: AqiSeverity;
@@ -42,7 +25,7 @@ export interface AqiTierTheme {
   ventilationGuidance: string;
 }
 
-export interface PollutantBreakdown {
+interface PollutantBreakdown {
   pm25: number; // µg/m³
   pm10: number; // µg/m³
   no2: number; // µg/m³
@@ -75,7 +58,7 @@ export interface VentilationAnalysis {
   lockdownZones: LockdownZone[];
 }
 
-export interface WeatherContext {
+interface WeatherContext {
   tempC: number;
   humidityPct: number;
   windKmh: number;
@@ -104,24 +87,14 @@ export interface AirQualityScenario {
 }
 
 export type SensitiveGroupId =
-  | "children-under-10"
-  | "seniors-65-plus"
-  | "asthma-respiratory"
-  | "pregnant-members";
+  "children-under-10" | "seniors-65-plus" | "asthma-respiratory" | "pregnant-members";
 
 export type CommuteMode =
-  | "car"
-  | "two-wheeler"
-  | "public-transit"
-  | "walk-cycle"
-  | "work-from-home";
+  "car" | "two-wheeler" | "public-transit" | "walk-cycle" | "work-from-home";
 
 export type DwellingType = "apartment" | "independent-house";
 export type CookingFuel = "lpg" | "induction" | "biomass";
-export type BudgetPreference =
-  | "zero-cost-diy"
-  | "budget-friendly"
-  | "full-tech-hepa";
+export type BudgetPreference = "zero-cost-diy" | "budget-friendly" | "full-tech-hepa";
 
 export interface FamilyProfile {
   isConfigured: boolean;
@@ -268,9 +241,7 @@ export interface CommunityPledge {
 }
 
 export type BriefAudience =
-  | "Combined Civic Notice"
-  | "School & Parents"
-  | "RWA & Neighborhood";
+  "Combined Civic Notice" | "School & Parents" | "RWA & Neighborhood";
 
 export interface CommunityBriefResponse {
   title: string;
@@ -299,7 +270,7 @@ export interface CollectiveImpactMetrics {
   chartSeries: CollectiveImpactChartPoint[];
 }
 
-export interface WinterSmogSignal {
+interface WinterSmogSignal {
   id: string;
   label: string;
   value: string;

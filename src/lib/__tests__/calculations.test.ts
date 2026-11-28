@@ -76,14 +76,7 @@ describe("Ventilation window & lockdown analyzer", () => {
     const hourly: HourlyAqiPoint[] = Array.from({ length: 24 }, (_, h) => {
       const hour = `${String(h).padStart(2, "0")}:00`;
       // Peak around 05:00-08:00 and 20:00-23:00; cleanest around 13:00-16:00
-      const pm25 =
-        h >= 13 && h <= 15
-          ? 40
-          : h >= 5 && h <= 8
-            ? 240
-            : h >= 20
-              ? 220
-              : 120;
+      const pm25 = h >= 13 && h <= 15 ? 40 : h >= 5 && h <= 8 ? 240 : h >= 20 ? 220 : 120;
       return { hour, pm25, aqi: calculateAqiFromPm25(pm25) };
     });
 

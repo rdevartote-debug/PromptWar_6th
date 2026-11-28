@@ -24,8 +24,7 @@ export function useAiSection<T>(opts: {
   errorMessage: string | null;
   handleRegenerate: () => Promise<void>;
 } {
-  const { cachedData, cacheKey, fetcher, onSuccess, errorFallbackMessage } =
-    opts;
+  const { cachedData, cacheKey, fetcher, onSuccess, errorFallbackMessage } = opts;
 
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedData);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

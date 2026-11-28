@@ -2,11 +2,7 @@ import "server-only";
 
 import type { z } from "zod";
 import { getAqiTierTheme } from "./calculations";
-import {
-  BUDGET_LABELS,
-  COMMUTE_MODE_LABELS,
-  SENSITIVE_GROUP_OPTIONS,
-} from "./profile";
+import { BUDGET_LABELS, COMMUTE_MODE_LABELS, SENSITIVE_GROUP_OPTIONS } from "./profile";
 import type {
   CommunityBriefResponse,
   DailyRoutinePlan,
@@ -80,45 +76,9 @@ function buildMemberGuidance(
   return tips.slice(0, 5);
 }
 
-/**
- * Builds a fully deterministic DailyRoutinePlan fallback when Gemini is
- * unavailable, tailored to the household profile and current air quality.
- */
-export function buildRoutineFallback(
-  input: z.infer<typeof RoutineRequestSchema>
-): DailyRoutinePlan {
-  const { profile, airQuality } = input;
-  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
-  const { bestWindow, lockdownZones } = airQuality;
-  const morningZone = lockdownZones[0];
-  const isSevere = airQuality.pm25 > 120;
-  const isModerateOrWorse = airQuality.pm25 > 60;
-
-  const sensitiveNames = SENSITIVE_GROUP_OPTIONS.filter((g) =>
-    profile.sensitiveGroups.includes(g.id)
-  ).map((g) => g.shortLabel);
-
-  const sensitiveLabel =
-    sensitiveNames.length > 0
-      ? sensitiveNames.join(", ")
-      : `${profile.totalMembers}-member household`;
-
-  const commuteText = COMMUTE_MODE_LABELS[profile.commuteMode];
-
-  const executiveSummary = isSevere
-    ? `${airQuality.locationName} has heavy winter smog today (AQI ${airQuality.aqi}) because cold, still air is trapping smoke close to street level for ${sensitiveLabel}. Keep doors and windows shut until ${bestWindow.startHour}–${bestWindow.endHour}, and wear a tight N95 mask on any ${commuteText} trip.`
-    : `${airQuality.locationName} has ${tier.label.toLowerCase()} haze today (AQI ${airQuality.aqi}) with ${airQuality.windKmh} km/h winds. Protect ${sensitiveLabel} during the busy morning rush and open windows only during ${bestWindow.startHour}–${bestWindow.endHour}.`;
-
-  const commuteAction =
-    profile.commuteMode === "car"
-      ? "Keep car windows rolled up and turn on the cabin 'recirculate air' button so traffic smoke stays out."
-      : profile.commuteMode === "two-wheeler" ||
-          profile.commuteMode === "walk-cycle"
-        ? "Wear a snug N95 mask and glasses on your ride, and stop a little back from bus exhaust pipes at red lights."
-        : profile.commuteMode === "public-transit"
-          ? "Wear a tight N95 mask on open platforms and walks, and pick closed AC metro cars when you can."
-          : "Keep front and balcony doors shut during morning rush hour and save errands for midday.";
-
+function buildRoutineSwaps(
+  profile: z.infer<typeof RoutineRequestSchema>["profile"]
+): DailyRoutinePlan["lowEmissionSwaps"] {
   const cookingSwap =
     profile.cookingFuel === "biomass"
       ? {
@@ -185,8 +145,7 @@ export function buildRoutineFallback(
   const energySwap = {
     id: "swap-dust-energy",
     category: "Dust-Free Cleaning & Errands",
-    currentHabit:
-      "Sweeping with a dry broom and ordering separate afternoon deliveries",
+    currentHabit: "Sweeping with a dry broom and ordering separate afternoon deliveries",
     sustainableAlternative:
       "Do wet mopping instead of dry sweeping, and combine evening groceries into one order",
     directImpactMetrics: {
@@ -197,6 +156,45 @@ export function buildRoutineFallback(
     whyItMatters:
       "Dry brooms kick settled smog dust right back into the air you breathe, while combining errands means fewer delivery scooters idling on your street.",
   };
+
+  return [commuteSwap, cookingSwap, energySwap];
+}
+
+/**
+ * Builds a fully deterministic DailyRoutinePlan fallback when Gemini is
+ * unavailable, tailored to the household profile and current air quality.
+ */
+export function buildRoutineFallback(
+  input: z.infer<typeof RoutineRequestSchema>
+): DailyRoutinePlan {
+  const { profile, airQuality } = input;
+  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
+  const { bestWindow, lockdownZones } = airQuality;
+  const morningZone = lockdownZones[0];
+  const isSevere = airQuality.pm25 > 120;
+  const isModerateOrWorse = airQuality.pm25 > 60;
+
+  const sensitiveNames = SENSITIVE_GROUP_OPTIONS.filter((g) =>
+    profile.sensitiveGroups.includes(g.id)
+  ).map((g) => g.shortLabel);
+  const sensitiveLabel =
+    sensitiveNames.length > 0
+      ? sensitiveNames.join(", ")
+      : `${profile.totalMembers}-member household`;
+  const commuteText = COMMUTE_MODE_LABELS[profile.commuteMode];
+
+  const executiveSummary = isSevere
+    ? `${airQuality.locationName} has heavy winter smog today (AQI ${airQuality.aqi}) because cold, still air is trapping smoke close to street level for ${sensitiveLabel}. Keep doors and windows shut until ${bestWindow.startHour}–${bestWindow.endHour}, and wear a tight N95 mask on any ${commuteText} trip.`
+    : `${airQuality.locationName} has ${tier.label.toLowerCase()} haze today (AQI ${airQuality.aqi}) with ${airQuality.windKmh} km/h winds. Protect ${sensitiveLabel} during the busy morning rush and open windows only during ${bestWindow.startHour}–${bestWindow.endHour}.`;
+
+  const commuteAction =
+    profile.commuteMode === "car"
+      ? "Keep car windows rolled up and turn on the cabin 'recirculate air' button so traffic smoke stays out."
+      : profile.commuteMode === "two-wheeler" || profile.commuteMode === "walk-cycle"
+        ? "Wear a snug N95 mask and glasses on your ride, and stop a little back from bus exhaust pipes at red lights."
+        : profile.commuteMode === "public-transit"
+          ? "Wear a tight N95 mask on open platforms and walks, and pick closed AC metro cars when you can."
+          : "Keep front and balcony doors shut during morning rush hour and save errands for midday.";
 
   return {
     executiveSummary,
@@ -230,9 +228,7 @@ export function buildRoutineFallback(
         id: "midday-commute",
         periodLabel: "Midday / Commute",
         timeRange: `${bestWindow.startHour} – ${bestWindow.endHour}`,
-        statusTag: isSevere
-          ? "Short 30-Min Window"
-          : "Best Time to Open Windows",
+        statusTag: isSevere ? "Short 30-Min Window" : "Best Time to Open Windows",
         riskLevel: airQuality.pm25 > 180 ? "high" : "moderate",
         headline: `Afternoon warmth lifts the haze (lowest smog around ${bestWindow.avgPm25} µg/m³)`,
         actions: [
@@ -287,7 +283,7 @@ export function buildRoutineFallback(
         },
       },
     ],
-    lowEmissionSwaps: [commuteSwap, cookingSwap, energySwap],
+    lowEmissionSwaps: buildRoutineSwaps(profile),
     source: "demo-fallback",
     generatedAt: new Date().toISOString(),
   };

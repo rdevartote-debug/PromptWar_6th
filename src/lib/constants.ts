@@ -1,3 +1,4 @@
+import mythsAndPledgesData from "@/data/myths-and-pledges.json";
 import type {
   AqiSeverity,
   AqiTierTheme,
@@ -117,8 +118,7 @@ export const AQI_TIER_THEMES: Record<AqiSeverity, AqiTierTheme> = {
     advisoryHeadline:
       "The air is fresh and clear today—safe for outdoor play, walks, and open windows.",
     maskGuidance: "No mask needed for normal outdoor trips or exercise.",
-    ventilationGuidance:
-      "Keep windows open whenever you like for natural fresh air.",
+    ventilationGuidance: "Keep windows open whenever you like for natural fresh air.",
   },
   moderate: {
     severity: "moderate",
@@ -135,8 +135,7 @@ export const AQI_TIER_THEMES: Record<AqiSeverity, AqiTierTheme> = {
     dotClass: "bg-amber-500",
     advisoryHeadline:
       "Light haze today—take it easy on heavy outdoor exercise if anyone has asthma or breathing trouble.",
-    maskGuidance:
-      "Keep an N95 mask in your bag if you commute along busy main roads.",
+    maskGuidance: "Keep an N95 mask in your bag if you commute along busy main roads.",
     ventilationGuidance:
       "Open windows in the afternoon when warm air helps clear out haze.",
   },
@@ -195,8 +194,7 @@ export const AQI_TIER_THEMES: Record<AqiSeverity, AqiTierTheme> = {
     dotClass: "bg-[#5B184B]",
     advisoryHeadline:
       "Extreme winter smog—cold air is trapping thick smoke near the ground. Stay indoors as much as possible.",
-    maskGuidance:
-      "Wear a snug N95 or N99 mask for every essential outdoor trip.",
+    maskGuidance: "Wear a snug N95 or N99 mask for every essential outdoor trip.",
     ventilationGuidance:
       "Seal door gaps with rolled damp towels, keep windows closed, and run filtration on max.",
   },
@@ -233,21 +231,4 @@ export const PLEDGE_CATEGORIES: PledgeCategory[] = [
   "School & Elder Care",
 ];
 
-export const MYTH_VS_FACT_ITEMS: MythFactItem[] = [
-  {
-    myth: "Indoor houseplants (Snake Plant, Areca Palm) can purify a room during severe winter smog.",
-    fact: "NASA's clean-air chamber tests used tightly sealed boxes with the equivalent of hundreds of plants per square meter. Real living rooms exchange air far too quickly for plants to remove meaningful PM2.5 — active HEPA or DIY Corsi-Rosenthal filtration is thousands of times more effective.",
-  },
-  {
-    myth: "Cloth masks, scarves, or loose surgical masks protect against PM2.5 smog.",
-    fact: "PM2.5 particles are ≤2.5 microns — ~30× smaller than a human hair — and pass straight through woven cotton and loose gaps around surgical masks. Only electrostatic N95, KN95, FFP2, or N99 respirators with a tight nose-bridge seal filter ≥95% of fine soot.",
-  },
-  {
-    myth: "Burning incense (agarbatti), dhoop, or scented candles freshens stale winter indoor air.",
-    fact: "Incense sticks and paraffin candles release heavy bursts of ultrafine PM2.5, polycyclic aromatic hydrocarbons, and VOCs, often spiking closed-room PM2.5 past 500 µg/m³ for hours.",
-  },
-  {
-    myth: "Opening windows early in the morning brings in crisp, clean air.",
-    fact: "During winter, cold air traps pollutants near ground level between 04:00 and 09:00 AM. Wait for afternoon sunshine (typically 13:00–16:00) for brief cross-ventilation.",
-  },
-];
+export const MYTH_VS_FACT_ITEMS: MythFactItem[] = mythsAndPledgesData.myths;

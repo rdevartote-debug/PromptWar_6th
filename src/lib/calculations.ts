@@ -62,9 +62,7 @@ export function getAqiSeverity(aqi: number): AqiSeverity {
  */
 export function getAqiTierTheme(aqi: number, pm25?: number): AqiTierTheme {
   const severity =
-    typeof pm25 === "number"
-      ? getHealthRiskSeverityFromPm25(pm25)
-      : getAqiSeverity(aqi);
+    typeof pm25 === "number" ? getHealthRiskSeverityFromPm25(pm25) : getAqiSeverity(aqi);
   return AQI_TIER_THEMES[severity];
 }
 
@@ -76,9 +74,7 @@ export function calculateAqiFromPm25(pm25: number): number {
 
   for (const [cLow, cHigh, iLow, iHigh] of PM25_AQI_BREAKPOINTS) {
     if (clamped <= cHigh) {
-      return Math.round(
-        ((iHigh - iLow) / (cHigh - cLow)) * (clamped - cLow) + iLow
-      );
+      return Math.round(((iHigh - iLow) / (cHigh - cLow)) * (clamped - cLow) + iLow);
     }
   }
   return Math.min(999, Math.round(500 + (clamped - 500.4) * 0.5));
@@ -151,10 +147,7 @@ export function analyzeVentilationAndLockdown(
   const values = hourly.map((h) => h.pm25);
   const maxPm = Math.max(...values);
   const minPm = Math.min(...values);
-  const threshold = Math.max(
-    minPm + (maxPm - minPm) * 0.68,
-    LOCKDOWN_PM25_MIN_FLOOR
-  );
+  const threshold = Math.max(minPm + (maxPm - minPm) * 0.68, LOCKDOWN_PM25_MIN_FLOOR);
 
   const zones: LockdownZone[] = [];
   let currentStart: number | null = null;
@@ -237,8 +230,7 @@ export function simulateIndoorAirQuality(
   const totalDropPercent =
     baselineIndoorPm25 > 0
       ? Math.round(
-          ((baselineIndoorPm25 - simulatedIndoorPm25) / baselineIndoorPm25) *
-            100
+          ((baselineIndoorPm25 - simulatedIndoorPm25) / baselineIndoorPm25) * 100
         )
       : 0;
 
@@ -304,18 +296,14 @@ export function computeDailyRoutineImpact(
  * Computes weekly neighborhood-scale tailpipe PM2.5, CO₂ avoided, and equivalent
  * daily vehicles removed when N participating households adopt daily low-emission swaps.
  */
-export function computeCollectiveImpact(
-  households: number
-): CollectiveImpactMetrics {
+export function computeCollectiveImpact(households: number): CollectiveImpactMetrics {
   const clamped = Math.max(
     COLLECTIVE_MIN_HOUSEHOLDS,
     Math.min(COLLECTIVE_MAX_HOUSEHOLDS, Math.round(households))
   );
 
   const calcPm25Kg = (n: number) =>
-    Number(
-      ((n * DAILY_TAILPIPE_PM25_SAVED_GRAMS_PER_HOME * 7) / 1000).toFixed(1)
-    );
+    Number(((n * DAILY_TAILPIPE_PM25_SAVED_GRAMS_PER_HOME * 7) / 1000).toFixed(1));
   const calcCo2Tons = (n: number) =>
     Number(((n * DAILY_CO2_SAVED_KG_PER_HOME * 7) / 1000).toFixed(1));
 
@@ -353,10 +341,7 @@ export function computeCollectiveImpact(
     Math.round(equivalentCarsOffRoad / 14)
   );
   // 13 weeks (~90-day winter season); ~21 kg CO2 absorbed per mature urban tree/year
-  const winterTreesOffset = Math.max(
-    10,
-    Math.round((weeklyCo2Tons * 13 * 1000) / 21)
-  );
+  const winterTreesOffset = Math.max(10, Math.round((weeklyCo2Tons * 13 * 1000) / 21));
   const estimatedNeighborhoodPm25DropPercent = Math.min(
     28,
     Number((Math.log10(clamped + 10) * 5.2).toFixed(1))
@@ -390,15 +375,13 @@ export function analyzeWinterSmogDynamics(
 
   const avgNightMorning =
     nightMorningPoints.length > 0
-      ? nightMorningPoints.reduce((s, p) => s + p.pm25, 0) /
-        nightMorningPoints.length
+      ? nightMorningPoints.reduce((s, p) => s + p.pm25, 0) / nightMorningPoints.length
       : scenario.pollutants.pm25;
   const avgAfternoon =
     afternoonPoints.length > 0
       ? Math.max(
           1,
-          afternoonPoints.reduce((s, p) => s + p.pm25, 0) /
-            afternoonPoints.length
+          afternoonPoints.reduce((s, p) => s + p.pm25, 0) / afternoonPoints.length
         )
       : Math.max(1, bestWindow.avgPm25);
 
@@ -413,7 +396,11 @@ export function analyzeWinterSmogDynamics(
 
   const morningPeak = morningCommutePoints.reduce(
     (best, pt) => (pt.pm25 > best.pm25 ? pt : best),
-    morningCommutePoints[0] ?? { hour: "08:00", pm25: scenario.pollutants.pm25, aqi: scenario.aqi }
+    morningCommutePoints[0] ?? {
+      hour: "08:00",
+      pm25: scenario.pollutants.pm25,
+      aqi: scenario.aqi,
+    }
   );
 
   return {
@@ -456,11 +443,7 @@ export function analyzeWinterSmogDynamics(
         value: `${weather.windKmh} km/h · Open ${bestWindow.startHour}–${bestWindow.endHour}`,
         detail: `Low wind slows smoke dispersal; brief ${bestWindow.startHour}–${bestWindow.endHour} airing avoids peak trapping.`,
         severity:
-          weather.windKmh <= 6
-            ? "high"
-            : weather.windKmh <= 12
-              ? "moderate"
-              : "low",
+          weather.windKmh <= 6 ? "high" : weather.windKmh <= 12 ? "moderate" : "low",
       },
     ],
   };

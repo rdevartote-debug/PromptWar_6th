@@ -2,12 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  HelpCircle,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, HelpCircle } from "lucide-react";
 import { MYTH_VS_FACT_ITEMS } from "@/lib/constants";
 
 export function MythVsFactCard() {
@@ -65,8 +60,7 @@ export function MythVsFactCard() {
                   <div className="flex items-start gap-2 pt-1 border-t border-slate-100">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      <strong className="text-emerald-800">Fact:</strong>{" "}
-                      {item.fact}
+                      <strong className="text-emerald-800">Fact:</strong> {item.fact}
                     </p>
                   </div>
                 </div>

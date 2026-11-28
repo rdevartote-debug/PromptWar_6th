@@ -55,16 +55,8 @@ export async function POST(request: Request) {
       ? BUDGET_LABELS[profile.budgetPreference]
       : "Budget-friendly";
 
-    const safeCityTag = wrapUntrustedData(
-      "untrusted_city",
-      context.locationName,
-      100
-    );
-    const safeQuestion = wrapUntrustedData(
-      "untrusted_user_input",
-      question,
-      500
-    );
+    const safeCityTag = wrapUntrustedData("untrusted_city", context.locationName, 100);
+    const safeQuestion = wrapUntrustedData("untrusted_user_input", question, 500);
 
     const systemInstruction = [
       "You are VayuGuard AI, a friendly, practical neighborhood air-safety advisor for families, parents, and seniors.",

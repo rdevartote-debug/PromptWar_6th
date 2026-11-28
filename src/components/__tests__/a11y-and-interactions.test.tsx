@@ -8,6 +8,7 @@ import { DailyRoutineView } from "@/components/DailyRoutineView";
 import { FamilyProfileModal } from "@/components/FamilyProfileModal";
 import { IndoorAirLabView } from "@/components/IndoorAirLabView";
 import { VayuGuardDataProvider } from "@/components/VayuGuardDataContext";
+import { VayuGuardShell } from "@/components/VayuGuardShell";
 import { ViewsOverview } from "@/components/ViewsOverview";
 import { SCENARIO_PRESETS } from "@/lib/presets";
 import { DEFAULT_FAMILY_PROFILE } from "@/lib/profile";
@@ -128,9 +129,7 @@ describe("Component Interactions & WCAG Accessibility (axe-core)", () => {
 
   it("DailyRoutineView toggles swaps, updates projection horizon, and passes axe", async () => {
     const user = userEvent.setup();
-    globalThis.fetch = vi.fn(async () =>
-      Response.json(mockRoutinePlan)
-    ) as typeof fetch;
+    globalThis.fetch = vi.fn(async () => Response.json(mockRoutinePlan)) as typeof fetch;
 
     const { container } = render(
       <VayuGuardDataProvider>
@@ -171,18 +170,13 @@ describe("Component Interactions & WCAG Accessibility (axe-core)", () => {
     const slider = screen.getByRole("slider", {
       name: /participating households/i,
     });
-    expect(slider).toHaveAttribute(
-      "aria-valuetext",
-      "1,000 participating households"
-    );
+    expect(slider).toHaveAttribute("aria-valuetext", "1,000 participating households");
 
     await expectNoA11yViolations(container);
   });
 
   it("Dashboard, IndoorAirLabView, and CopilotDrawer pass axe accessibility checks", async () => {
-    globalThis.fetch = vi.fn(async () =>
-      Response.json(mockIaqResponse)
-    ) as typeof fetch;
+    globalThis.fetch = vi.fn(async () => Response.json(mockIaqResponse)) as typeof fetch;
 
     const dash = render(
       <VayuGuardDataProvider>
@@ -224,5 +218,29 @@ describe("Component Interactions & WCAG Accessibility (axe-core)", () => {
       />
     );
     await expectNoA11yViolations(copilot.container);
+  });
+
+  it("multi-step integration: switches Demo Scenario, navigates to Daily Routine, and toggles swap with live status update", async () => {
+    const user = userEvent.setup();
+    globalThis.fetch = vi.fn(async () => Response.json(mockRoutinePlan)) as typeof fetch;
+
+    render(<VayuGuardShell />);
+
+    const scenarioSelect = screen.getByLabelText(/demo scenario switcher/i);
+    await user.selectOptions(scenarioSelect, "bengaluru-moderate");
+
+    expect(screen.getByRole("status")).toHaveTextContent(/bengaluru/i);
+    expect(screen.getByRole("status")).toHaveTextContent(/112/);
+
+    const routineTab = screen.getByRole("tab", { name: /daily routine/i });
+    await user.click(routineTab);
+    expect(screen.getByRole("status")).toHaveTextContent(/daily routine/i);
+
+    const swapSwitch = await screen.findByRole("switch", {
+      name: /smarter trips/i,
+    });
+    await user.click(swapSwitch);
+    expect(swapSwitch).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(/1 of 1 daily swaps committed/i)).toBeInTheDocument();
   });
 });

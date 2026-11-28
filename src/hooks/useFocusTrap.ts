@@ -12,12 +12,12 @@ const FOCUSABLE_SELECTOR = [
 ].join(", ");
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-  ).filter((el) => {
-    const style = window.getComputedStyle(el);
-    return style.display !== "none" && style.visibility !== "hidden";
-  });
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => {
+      const style = window.getComputedStyle(el);
+      return style.display !== "none" && style.visibility !== "hidden";
+    }
+  );
 }
 
 /**
@@ -41,9 +41,7 @@ export function useFocusTrap(
     if (isOpen && !wasOpenRef.current) {
       wasOpenRef.current = true;
       triggerElementRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
       const rafId = window.requestAnimationFrame(() => {
         const container = dialogRef.current;

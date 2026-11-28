@@ -56,10 +56,7 @@ export function getClientIp(request: Request): string {
   return "local-anonymous";
 }
 
-function pruneExpiredTimestamps(
-  timestamps: number[],
-  windowStartMs: number
-): number[] {
+function pruneExpiredTimestamps(timestamps: number[], windowStartMs: number): number[] {
   let firstValidIdx = 0;
   while (
     firstValidIdx < timestamps.length &&
@@ -107,10 +104,7 @@ export function checkRateLimit(
   if (active.length >= limit) {
     const oldestActiveMs = active[0] ?? nowMs;
     const resetAtMs = oldestActiveMs + windowMs;
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((resetAtMs - nowMs) / 1000)
-    );
+    const retryAfterSeconds = Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
     requestStore.set(bucketKey, active);
     return {
       allowed: false,

@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef } from "react";
 import { BedDouble, DoorOpen, Home, Sofa, Utensils } from "lucide-react";
+import { useTablistKeyboard } from "@/hooks/useTablistKeyboard";
 import type { IaqDifficulty, IaqHack, IaqRoom } from "@/lib/types";
 
 interface IaqFilterBarProps {
@@ -38,30 +38,10 @@ export function IaqFilterBar({
   onSelectRoom,
   onSelectDifficulty,
 }: IaqFilterBarProps) {
-  const roomTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  function handleRoomKeyDown(
-    event: React.KeyboardEvent<HTMLButtonElement>,
-    index: number
-  ) {
-    let nextIndex: number | null = null;
-    if (event.key === "ArrowRight") {
-      nextIndex = (index + 1) % ROOM_FILTERS.length;
-    } else if (event.key === "ArrowLeft") {
-      nextIndex = (index - 1 + ROOM_FILTERS.length) % ROOM_FILTERS.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = ROOM_FILTERS.length - 1;
-    }
-    if (nextIndex === null) return;
-    event.preventDefault();
-    const targetRoom = ROOM_FILTERS[nextIndex];
-    if (targetRoom) {
-      onSelectRoom(targetRoom.id);
-      roomTabRefs.current[nextIndex]?.focus();
-    }
-  }
+  const { setTabRef, handleKeyDown: handleRoomKeyDown } = useTablistKeyboard(
+    ROOM_FILTERS,
+    onSelectRoom
+  );
 
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
@@ -80,9 +60,7 @@ export function IaqFilterBar({
           return (
             <button
               key={room.id}
-              ref={(el) => {
-                roomTabRefs.current[index] = el;
-              }}
+              ref={setTabRef(index)}
               id={`iaq-room-tab-${room.id.toLowerCase().replace(/\s+/g, "-")}`}
               type="button"
               role="tab"

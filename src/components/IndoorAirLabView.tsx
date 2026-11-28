@@ -9,6 +9,7 @@ import { IaqFilterBar } from "@/components/indoor/IaqFilterBar";
 import { IaqFilteredGrid } from "@/components/indoor/IaqFilteredGrid";
 import { IndoorSimulatorWidget } from "@/components/indoor/IndoorSimulatorWidget";
 import { MythVsFactCard } from "@/components/indoor/MythVsFactCard";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { useAiSection } from "@/hooks/useAiSection";
 import { simulateIndoorAirQuality } from "@/lib/calculations";
 import { DEFAULT_INDOOR_INFILTRATION_PERCENT } from "@/lib/constants";
@@ -62,8 +63,7 @@ export function IndoorAirLabView({
   familyProfile,
   onOpenProfileModal,
 }: IndoorAirLabViewProps) {
-  const { iaqCache, setIaqData, toggleIaqHack, resetIaqHacks } =
-    useVayuGuardData();
+  const { iaqCache, setIaqData, toggleIaqHack, resetIaqHacks } = useVayuGuardData();
 
   const cacheKey = useMemo(
     () => buildClientAiCacheKey(scenario, familyProfile),
@@ -168,8 +168,7 @@ export function IndoorAirLabView({
       hacks.filter((hack) => {
         const roomMatch = selectedRoom === "All" || hack.room === selectedRoom;
         const diffMatch =
-          selectedDifficulty === "All Levels" ||
-          hack.difficulty === selectedDifficulty;
+          selectedDifficulty === "All Levels" || hack.difficulty === selectedDifficulty;
         return roomMatch && diffMatch;
       }),
     [hacks, selectedRoom, selectedDifficulty]
@@ -209,11 +208,7 @@ export function IndoorAirLabView({
       >
         {showLoading && <IaqSkeletonGrid />}
 
-        {errorMessage && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
-            {errorMessage}
-          </div>
-        )}
+        <ErrorBanner message={errorMessage} />
 
         {!showLoading && data && (
           <IaqFilteredGrid

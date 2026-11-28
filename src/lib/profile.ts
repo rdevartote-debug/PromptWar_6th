@@ -91,13 +91,7 @@ const StoredFamilyProfileSchema = z.object({
     )
     .optional(),
   commuteMode: z
-    .enum([
-      "car",
-      "two-wheeler",
-      "public-transit",
-      "walk-cycle",
-      "work-from-home",
-    ])
+    .enum(["car", "two-wheeler", "public-transit", "walk-cycle", "work-from-home"])
     .optional(),
   dwellingType: z.enum(["apartment", "independent-house"]).optional(),
   cookingFuel: z.enum(["lpg", "induction", "biomass"]).optional(),
@@ -140,21 +134,17 @@ export function loadFamilyProfile(): FamilyProfile {
     const data = validated.data;
     cachedParsedProfile = {
       isConfigured: data.isConfigured ?? DEFAULT_FAMILY_PROFILE.isConfigured,
-      locationPreset:
-        data.locationPreset ?? DEFAULT_FAMILY_PROFILE.locationPreset,
+      locationPreset: data.locationPreset ?? DEFAULT_FAMILY_PROFILE.locationPreset,
       customCity: data.customCity ?? DEFAULT_FAMILY_PROFILE.customCity,
       totalMembers: data.totalMembers ?? DEFAULT_FAMILY_PROFILE.totalMembers,
-      sensitiveGroups:
-        data.sensitiveGroups ?? DEFAULT_FAMILY_PROFILE.sensitiveGroups,
+      sensitiveGroups: data.sensitiveGroups ?? DEFAULT_FAMILY_PROFILE.sensitiveGroups,
       commuteMode: data.commuteMode ?? DEFAULT_FAMILY_PROFILE.commuteMode,
       dwellingType: data.dwellingType ?? DEFAULT_FAMILY_PROFILE.dwellingType,
       cookingFuel: data.cookingFuel ?? DEFAULT_FAMILY_PROFILE.cookingFuel,
-      ownsAirPurifier:
-        data.ownsAirPurifier ?? DEFAULT_FAMILY_PROFILE.ownsAirPurifier,
+      ownsAirPurifier: data.ownsAirPurifier ?? DEFAULT_FAMILY_PROFILE.ownsAirPurifier,
       hasCrossVentilation:
         data.hasCrossVentilation ?? DEFAULT_FAMILY_PROFILE.hasCrossVentilation,
-      budgetPreference:
-        data.budgetPreference ?? DEFAULT_FAMILY_PROFILE.budgetPreference,
+      budgetPreference: data.budgetPreference ?? DEFAULT_FAMILY_PROFILE.budgetPreference,
       updatedAt: data.updatedAt,
     };
     return cachedParsedProfile;
@@ -203,9 +193,7 @@ export function getFamilyProfileServerSnapshot(): FamilyProfile {
 /**
  * Resolves the active city string from a configured FamilyProfile, if any.
  */
-export function getEffectiveCityFromProfile(
-  profile: FamilyProfile
-): string | null {
+export function getEffectiveCityFromProfile(profile: FamilyProfile): string | null {
   if (!profile.isConfigured) return null;
   if (profile.locationPreset === "Custom") {
     return profile.customCity.trim() || null;
@@ -256,8 +244,7 @@ export function buildTailoredFamilyAlert(
         ? `Keep children and asthma-sensitive family members indoors except during ${bestWindow.startHour}–${bestWindow.endHour}.`
         : "Keep outdoor errands short and filter your main bedroom.";
   } else if (pm25 > 60) {
-    headline +=
-      "Take it easy outdoors and wear an N95 mask on busy roads.";
+    headline += "Take it easy outdoors and wear an N95 mask on busy roads.";
   } else {
     headline +=
       "Air looks safe for regular routines—just avoid standing behind idling traffic.";
@@ -265,10 +252,7 @@ export function buildTailoredFamilyAlert(
 
   const bullets: string[] = [];
 
-  if (
-    profile.commuteMode === "two-wheeler" ||
-    profile.commuteMode === "walk-cycle"
-  ) {
+  if (profile.commuteMode === "two-wheeler" || profile.commuteMode === "walk-cycle") {
     bullets.push(
       pm25 > 60
         ? `On your ${COMMUTE_MODE_LABELS[profile.commuteMode]} trip: wear a tight N95 mask and glasses so smog stays out of your lungs and eyes.`

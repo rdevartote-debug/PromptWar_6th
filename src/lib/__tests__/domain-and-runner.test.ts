@@ -46,12 +46,10 @@ describe("generateStructuredAI", () => {
   it("returns cached result on hit, and calls Gemini + caches on miss", async () => {
     const cache = new BoundedTtlCache<{ answer: string; source: string }>(60_000);
     vi.spyOn(geminiModule, "isGeminiConfigured").mockReturnValue(true);
-    const genSpy = vi
-      .spyOn(geminiModule, "generateWithModelFallback")
-      .mockResolvedValue({
-        text: "```json\n{\"answer\": \"live-ok\"}\n```",
-        model: "gemini-2.5-flash",
-      });
+    const genSpy = vi.spyOn(geminiModule, "generateWithModelFallback").mockResolvedValue({
+      text: '```json\n{"answer": "live-ok"}\n```',
+      model: "gemini-2.5-flash",
+    });
 
     const first = await generateStructuredAI({
       cacheKey: "k1",
@@ -81,6 +79,7 @@ describe("generateStructuredAI", () => {
   });
 
   it("returns fallback when Gemini returns null, invalid JSON, or schema mismatch", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const cache = new BoundedTtlCache<{ answer: string; source: string }>(60_000);
     vi.spyOn(geminiModule, "isGeminiConfigured").mockReturnValue(true);
 
@@ -110,7 +109,7 @@ describe("generateStructuredAI", () => {
     expect(r2.result.answer).toBe("fallback");
 
     vi.spyOn(geminiModule, "generateWithModelFallback").mockResolvedValueOnce({
-      text: "{\"wrong\": 123}",
+      text: '{"wrong": 123}',
       model: "gemini-2.5-flash",
     });
     const r3 = await generateStructuredAI({
@@ -122,6 +121,7 @@ describe("generateStructuredAI", () => {
       mapResult: (p) => ({ answer: p.answer, source: "gemini" }),
     });
     expect(r3.result.answer).toBe("fallback");
+    errSpy.mockRestore();
   });
 });
 
@@ -131,9 +131,7 @@ describe("Winter Smog Diagnostics, Routine Impact, Profile Alerts & Community St
     expect(severe.signals).toHaveLength(3);
     expect(severe.headline).toContain("Cold air is trapping smoke");
 
-    const moderate = analyzeWinterSmogDynamics(
-      SCENARIO_PRESETS["bengaluru-moderate"]
-    );
+    const moderate = analyzeWinterSmogDynamics(SCENARIO_PRESETS["bengaluru-moderate"]);
     expect(moderate.signals).toHaveLength(3);
   });
 
@@ -192,19 +190,40 @@ describe("Winter Smog Diagnostics, Routine Impact, Profile Alerts & Community St
     expect(wfhZeroAlert.headline).toContain("Work from Home");
 
     const twoWheelerAlert = buildTailoredFamilyAlert(
-      { ...SCENARIO_PRESETS["delhi-winter-peak"], pollutants: { ...SCENARIO_PRESETS["delhi-winter-peak"].pollutants, pm25: 150 } },
-      { ...DEFAULT_FAMILY_PROFILE, isConfigured: true, commuteMode: "two-wheeler", cookingFuel: "lpg", budgetPreference: "budget-friendly" }
+      {
+        ...SCENARIO_PRESETS["delhi-winter-peak"],
+        pollutants: { ...SCENARIO_PRESETS["delhi-winter-peak"].pollutants, pm25: 150 },
+      },
+      {
+        ...DEFAULT_FAMILY_PROFILE,
+        isConfigured: true,
+        commuteMode: "two-wheeler",
+        cookingFuel: "lpg",
+        budgetPreference: "budget-friendly",
+      }
     );
     expect(twoWheelerAlert.bullets.length).toBeGreaterThan(0);
 
     const walkHepaAlert = buildTailoredFamilyAlert(
-      { ...SCENARIO_PRESETS["delhi-winter-peak"], pollutants: { ...SCENARIO_PRESETS["delhi-winter-peak"].pollutants, pm25: 80 } },
-      { ...DEFAULT_FAMILY_PROFILE, isConfigured: true, commuteMode: "walk-cycle", cookingFuel: "induction", budgetPreference: "full-tech-hepa" }
+      {
+        ...SCENARIO_PRESETS["delhi-winter-peak"],
+        pollutants: { ...SCENARIO_PRESETS["delhi-winter-peak"].pollutants, pm25: 80 },
+      },
+      {
+        ...DEFAULT_FAMILY_PROFILE,
+        isConfigured: true,
+        commuteMode: "walk-cycle",
+        cookingFuel: "induction",
+        budgetPreference: "full-tech-hepa",
+      }
     );
     expect(walkHepaAlert.bullets.length).toBeGreaterThan(0);
 
     const lowPmAlert = buildTailoredFamilyAlert(
-      { ...SCENARIO_PRESETS["bengaluru-moderate"], pollutants: { ...SCENARIO_PRESETS["bengaluru-moderate"].pollutants, pm25: 20 } },
+      {
+        ...SCENARIO_PRESETS["bengaluru-moderate"],
+        pollutants: { ...SCENARIO_PRESETS["bengaluru-moderate"].pollutants, pm25: 20 },
+      },
       { ...DEFAULT_FAMILY_PROFILE, isConfigured: false, commuteMode: "public-transit" }
     );
     expect(lowPmAlert.severityBadge).toBe("Default Household Profile");
