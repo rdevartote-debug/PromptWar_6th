@@ -2,8 +2,7 @@
 
 **VayuGuard AI** is a GenAI-powered web assistant that helps families and neighborhoods stay safe during severe winter smog and urban air pollution. Instead of just showing a scary Air Quality Index (AQI) number, it turns live pollution data into simple daily routines, budget-friendly indoor air hacks, and low-emission habits—while clearly explaining _how_ and _why_ every choice protects your health and lowers local pollution.
 
-🔗 **Live Demo:** `[Paste your Vercel URL here]`  
-💻 **Repository:** `[Paste your public GitHub URL here]`
+🔗 **Live Demo:** https://prompt-war-6th.vercel.app/  
 
 ---
 
