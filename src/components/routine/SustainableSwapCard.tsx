@@ -27,8 +27,10 @@ export function SustainableSwapCard({
     >
       <button
         type="button"
+        role="switch"
+        aria-checked={isChecked}
+        aria-describedby={`swap-impact-${swap.id}`}
         onClick={() => onToggle(swap.id)}
-        aria-pressed={isChecked}
         className="flex w-full items-start gap-3 text-left cursor-pointer"
       >
         <div className="mt-0.5 shrink-0">
@@ -38,10 +40,10 @@ export function SustainableSwapCard({
               animate={{ scale: 1 }}
               transition={{ type: "spring", stiffness: 450, damping: 22 }}
             >
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
             </motion.div>
           ) : (
-            <Circle className="h-5 w-5 text-slate-300 hover:text-slate-500" />
+            <Circle className="h-5 w-5 text-slate-300 hover:text-slate-500" aria-hidden="true" />
           )}
         </div>
         <div className="flex-1 space-y-2">
@@ -70,7 +72,24 @@ export function SustainableSwapCard({
             </p>
           </div>
 
-          <div className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-2 text-[11px] space-y-1">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
+              1. Your Choice
+            </span>
+            <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+            <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900">
+              2. How It Works
+            </span>
+            <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-900">
+              3. Direct Impact
+            </span>
+          </div>
+
+          <div
+            id={`swap-impact-${swap.id}`}
+            className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-2 text-[11px] space-y-1"
+          >
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span className="font-semibold uppercase tracking-wider text-[10px] text-emerald-900">
                 Direct Impact
@@ -106,7 +125,7 @@ export function SustainableSwapCard({
       <div className="mt-3 rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
         <span className="inline-flex items-center gap-1 font-semibold text-slate-800 mr-1">
           <FlaskConical className="h-3 w-3 text-slate-500" />
-          Why it matters:
+          How It Works:
         </span>
         {swap.whyItMatters}
       </div>

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { SlidersHorizontal } from "lucide-react";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { DashboardHeroCard } from "@/components/dashboard/DashboardHeroCard";
 import { HourlySmogChartCard } from "@/components/dashboard/HourlySmogChartCard";
 import { ImmediateActionsCard } from "@/components/dashboard/ImmediateActionsCard";
@@ -97,32 +98,41 @@ export function ViewsOverview({
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={activeTab}
+        id={`tabpanel-${activeTab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${activeTab}`}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -4 }}
         transition={{ duration: 0.16, ease: "easeOut" }}
       >
         {activeTab === "routine" && (
-          <LazyDailyRoutineView
-            scenario={scenario}
-            familyProfile={familyProfile}
-            onOpenProfileModal={onOpenProfileModal}
-          />
+          <SectionErrorBoundary title="Daily Routine could not be displayed.">
+            <LazyDailyRoutineView
+              scenario={scenario}
+              familyProfile={familyProfile}
+              onOpenProfileModal={onOpenProfileModal}
+            />
+          </SectionErrorBoundary>
         )}
 
         {activeTab === "indoor-lab" && (
-          <LazyIndoorAirLabView
-            scenario={scenario}
-            familyProfile={familyProfile}
-            onOpenProfileModal={onOpenProfileModal}
-          />
+          <SectionErrorBoundary title="Indoor Air Lab could not be displayed.">
+            <LazyIndoorAirLabView
+              scenario={scenario}
+              familyProfile={familyProfile}
+              onOpenProfileModal={onOpenProfileModal}
+            />
+          </SectionErrorBoundary>
         )}
 
         {activeTab === "community-shield" && (
-          <LazyCommunityShieldView
-            scenario={scenario}
-            familyProfile={familyProfile}
-          />
+          <SectionErrorBoundary title="Community Shield could not be displayed.">
+            <LazyCommunityShieldView
+              scenario={scenario}
+              familyProfile={familyProfile}
+            />
+          </SectionErrorBoundary>
         )}
 
         {activeTab === "dashboard" && (
@@ -163,7 +173,9 @@ export function ViewsOverview({
             />
 
             <div className="grid gap-6 lg:grid-cols-3">
-              <HourlySmogChartCard scenario={scenario} theme={theme} />
+              <SectionErrorBoundary title="Hourly smog chart unavailable.">
+                <HourlySmogChartCard scenario={scenario} theme={theme} />
+              </SectionErrorBoundary>
               <ImmediateActionsCard
                 scenario={scenario}
                 theme={theme}

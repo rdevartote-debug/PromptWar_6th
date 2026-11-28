@@ -117,7 +117,7 @@ describe("IndoorAirLabView simulator interactions", () => {
       </VayuGuardDataProvider>
     );
 
-    const tryButtons = await screen.findAllByRole("button", {
+    const tryButtons = await screen.findAllByRole("switch", {
       name: /try this/i,
     });
     expect(tryButtons).toHaveLength(2);

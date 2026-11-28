@@ -21,10 +21,15 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 }
 
 /**
- * Traps Tab/Shift+Tab focus inside an open modal or drawer, handles Escape dismissal,
- * and restores focus to the triggering element when the dialog closes.
+ * Traps Tab/Shift+Tab focus inside an open modal or drawer, handles Escape
+ * dismissal, and restores focus to the triggering element when the dialog
+ * closes.
+ *
+ * @param isOpen    Whether the dialog is currently open.
+ * @param dialogRef Ref pointing to the dialog's root HTML element.
+ * @param onClose   Callback invoked when Escape is pressed.
  */
-export function useDialogFocusTrap(
+export function useFocusTrap(
   isOpen: boolean,
   dialogRef: RefObject<HTMLElement | null>,
   onClose: () => void

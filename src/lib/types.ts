@@ -169,6 +169,13 @@ export interface RoutineTimeBlock {
   };
 }
 
+export interface MemberCareTip {
+  id: string;
+  memberGroup: string;
+  rule: string;
+  timing: string;
+}
+
 export interface LowEmissionSwap {
   id: string;
   category: string;
@@ -184,6 +191,7 @@ export interface LowEmissionSwap {
 
 export interface DailyRoutinePlan {
   executiveSummary: string;
+  memberGuidance?: MemberCareTip[];
   timeBlocks: RoutineTimeBlock[];
   lowEmissionSwaps: LowEmissionSwap[];
   source: "gemini" | "demo-fallback";
@@ -285,5 +293,21 @@ export interface CollectiveImpactMetrics {
   weeklyTailpipePm25Kg: number;
   weeklyCo2Tons: number;
   equivalentCarsOffRoad: number;
+  equivalentDieselBusesRemoved: number;
+  winterTreesOffset: number;
+  estimatedNeighborhoodPm25DropPercent: number;
   chartSeries: CollectiveImpactChartPoint[];
+}
+
+export interface WinterSmogSignal {
+  id: string;
+  label: string;
+  value: string;
+  detail: string;
+  severity: "low" | "moderate" | "high" | "critical";
+}
+
+export interface WinterSmogDiagnostic {
+  headline: string;
+  signals: WinterSmogSignal[];
 }

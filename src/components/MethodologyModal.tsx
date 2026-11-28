@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpenCheck, Calculator, ShieldAlert, Wind, X } from "lucide-react";
-import { useDialogFocusTrap } from "@/lib/use-dialog-focus-trap";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 
 interface MethodologyModalProps {
   isOpen: boolean;
@@ -13,7 +13,7 @@ interface MethodologyModalProps {
 export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useDialogFocusTrap(isOpen, dialogRef, onClose);
+  useFocusTrap(isOpen, dialogRef, onClose);
 
   return (
     <AnimatePresence>

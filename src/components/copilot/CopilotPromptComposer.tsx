@@ -54,7 +54,11 @@ export function CopilotPromptComposer({
         className="border-t border-slate-200 bg-white p-4"
       >
         <div className="flex items-center gap-2">
+          <label htmlFor="copilot-chat-input" className="sr-only">
+            Ask VayuGuard a question
+          </label>
           <input
+            id="copilot-chat-input"
             type="text"
             value={input}
             maxLength={500}
@@ -68,7 +72,7 @@ export function CopilotPromptComposer({
             aria-label="Send message"
             className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
           >
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </form>

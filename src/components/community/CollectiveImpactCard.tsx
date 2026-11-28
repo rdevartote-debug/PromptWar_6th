@@ -1,8 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { BarChart3, CarFront, Leaf, Wind } from "lucide-react";
+import {
+  BarChart3,
+  Bus,
+  CarFront,
+  Check,
+  ClipboardCopy,
+  Leaf,
+  Trees,
+  Wind,
+} from "lucide-react";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { computeCollectiveImpact, getAqiTierTheme } from "@/lib/calculations";
 import {
   COLLECTIVE_MAX_HOUSEHOLDS,
@@ -26,6 +36,7 @@ const LazyCollectiveImpactBarChart = dynamic(
     ssr: false,
     loading: () => (
       <div
+        role="status"
         aria-label="Loading neighborhood impact bar chart"
         className="h-full w-full rounded-lg bg-slate-100 animate-pulse"
       />
@@ -46,6 +57,24 @@ export function CollectiveImpactCard({
     () => computeCollectiveImpact(households),
     [households]
   );
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  async function handleCopySnapshot() {
+    const summaryText = [
+      `VayuGuard Neighborhood Action Snapshot — ${scenario.locationName} (AQI ${scenario.aqi})`,
+      `• ${households.toLocaleString()} participating families`,
+      `• ${impact.weeklyTailpipePm25Kg} kg tailpipe PM2.5 & ${impact.weeklyCo2Tons} tons CO₂ cut/week`,
+      `• Equivalent to ${impact.equivalentCarsOffRoad.toLocaleString()} cars (${impact.equivalentDieselBusesRemoved} diesel buses) off local roads daily`,
+      `• ~${impact.winterTreesOffset.toLocaleString()} trees' worth of 90-day winter carbon offset (~${impact.estimatedNeighborhoodPm25DropPercent}% local PM2.5 drop)`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2500);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  }
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
@@ -92,6 +121,10 @@ export function CollectiveImpactCard({
             <input
               id="households-slider"
               type="range"
+              aria-label="Participating households in neighborhood or RWA"
+              aria-valuemin={COLLECTIVE_MIN_HOUSEHOLDS}
+              aria-valuemax={COLLECTIVE_MAX_HOUSEHOLDS}
+              aria-valuenow={households}
               min={COLLECTIVE_MIN_HOUSEHOLDS}
               max={COLLECTIVE_MAX_HOUSEHOLDS}
               step={10}
@@ -163,6 +196,67 @@ export function CollectiveImpactCard({
               <p className="text-[11px] text-slate-500">daily trips cut</p>
             </div>
           </div>
+
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-900">
+                Neighborhood Action Snapshot
+              </span>
+              <button
+                type="button"
+                onClick={handleCopySnapshot}
+                className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-50 cursor-pointer"
+              >
+                {copiedSummary ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-700" />
+                    <span>Copied Summary Card</span>
+                  </>
+                ) : (
+                  <>
+                    <ClipboardCopy className="h-3 w-3" />
+                    <span>Share Impact Card</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <div
+              role="status"
+              aria-live="polite"
+              className="sr-only"
+            >
+              {copiedSummary ? "Neighborhood impact summary card copied to clipboard." : ""}
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px]">
+              <div className="rounded-lg border border-emerald-200/70 bg-white px-2.5 py-2">
+                <div className="flex items-center gap-1 font-semibold text-slate-700">
+                  <Bus className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                  <span className="truncate">Diesel Buses</span>
+                </div>
+                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-slate-900">
+                  {impact.equivalentDieselBusesRemoved} removed
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-200/70 bg-white px-2.5 py-2">
+                <div className="flex items-center gap-1 font-semibold text-slate-700">
+                  <Trees className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                  <span className="truncate">Winter Offset</span>
+                </div>
+                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-slate-900">
+                  {impact.winterTreesOffset.toLocaleString()} trees
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-200/70 bg-white px-2.5 py-2">
+                <div className="flex items-center gap-1 font-semibold text-slate-700">
+                  <Wind className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                  <span className="truncate">Block PM2.5</span>
+                </div>
+                <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-emerald-800">
+                  −{impact.estimatedNeighborhoodPm25DropPercent}% drop
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="lg:col-span-6 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4">
@@ -182,10 +276,12 @@ export function CollectiveImpactCard({
             role="img"
             aria-label={`Neighborhood collective impact bar chart for ${households.toLocaleString()} participating households in ${scenario.locationName}: ${impact.weeklyTailpipePm25Kg} kilograms tailpipe PM2.5 cut and ${impact.weeklyCo2Tons} tons CO2 avoided per week, equivalent to ${impact.equivalentCarsOffRoad.toLocaleString()} cars off local roads.`}
           >
-            <LazyCollectiveImpactBarChart
-              chartSeries={impact.chartSeries}
-              accentHex={theme.accentHex}
-            />
+            <SectionErrorBoundary title="Neighborhood impact chart unavailable.">
+              <LazyCollectiveImpactBarChart
+                chartSeries={impact.chartSeries}
+                accentHex={theme.accentHex}
+              />
+            </SectionErrorBoundary>
           </div>
 
           <div className="sr-only">

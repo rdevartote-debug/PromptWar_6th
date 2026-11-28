@@ -228,11 +228,19 @@ const RoutineSwapOutputSchema = z.object({
   whyItMatters: z.string().min(15).max(420),
 });
 
+const MemberCareTipOutputSchema = z.object({
+  id: z.string().min(1).max(50),
+  memberGroup: z.string().min(2).max(60),
+  rule: z.string().min(8).max(200),
+  timing: z.string().min(2).max(50),
+});
+
 /**
  * Validated JSON shape expected from Gemini for /api/ai/routine.
  */
 export const GeminiRoutinePayloadSchema = z.object({
   executiveSummary: z.string().min(20).max(500),
+  memberGuidance: z.array(MemberCareTipOutputSchema).min(2).max(5).optional(),
   timeBlocks: z.array(RoutineTimeBlockOutputSchema).length(4),
   lowEmissionSwaps: z.array(RoutineSwapOutputSchema).length(3),
 });

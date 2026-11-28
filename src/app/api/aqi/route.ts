@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
+import { withRateLimit } from "@/lib/api-utils";
 import {
   analyzeVentilationAndLockdown,
   calculateAqiFromPm25,
@@ -73,6 +74,9 @@ function buildFallbackForCity(cityQuery?: string): AirQualityScenario {
  * ventilation windows from Open-Meteo or calibrated demo scenario presets.
  */
 export async function GET(request: Request) {
+  const rateLimit = withRateLimit(request, "aqi-lookup");
+  if (rateLimit instanceof NextResponse) return rateLimit;
+
   const { searchParams } = new URL(request.url);
   const parsed = AqiQuerySchema.safeParse({
     scenario: searchParams.get("scenario") ?? undefined,

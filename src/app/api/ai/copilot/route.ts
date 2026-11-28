@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
+import { jsonResponse, validateJsonBody, withRateLimit } from "@/lib/api-utils";
 import { getAqiTierTheme, getCigaretteEquivalent } from "@/lib/calculations";
 import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
 import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
-import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import {
   CopilotRequestSchema,
   PROMPT_INJECTION_GUARD,
@@ -15,36 +15,23 @@ import {
  * and optional FamilyProfile context.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, { namespace: "ai-copilot" });
-  if (!rateLimit.allowed) {
-    return buildRateLimitResponse(rateLimit);
-  }
+  const rateLimit = withRateLimit(request, "ai-copilot");
+  if (rateLimit instanceof NextResponse) return rateLimit;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
+  const validatedBody = await validateJsonBody(
+    request,
+    CopilotRequestSchema,
+    "Invalid copilot request payload."
+  );
+  if (validatedBody instanceof NextResponse) return validatedBody;
 
-  const parsed = CopilotRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid copilot request payload." },
-      { status: 400 }
-    );
-  }
-
-  const { question, context, profile } = parsed.data;
+  const { question, context, profile } = validatedBody.data;
   try {
     const tier = getAqiTierTheme(context.aqi, context.pm25);
 
     if (!isGeminiConfigured()) {
       const cigs = getCigaretteEquivalent(context.pm25);
-      return NextResponse.json({
+      return jsonResponse({
         mode: "offline-guidance",
         answer: [
           `**${context.locationName} · AQI ${context.aqi} (${tier.label})**`,
@@ -94,25 +81,19 @@ export async function POST(request: Request) {
     });
 
     if (result) {
-      return NextResponse.json({
+      return jsonResponse({
         mode: "gemini",
         model: result.model,
         answer: result.text,
       });
     }
 
-    return NextResponse.json(
-      {
-        mode: "offline-guidance",
-        answer: `Gemini API is temporarily busy (${tier.label} · AQI ${context.aqi}). Immediate guidance: ${tier.maskGuidance} ${tier.ventilationGuidance}`,
-      },
-      { status: 200 }
-    );
+    return jsonResponse({
+      mode: "offline-guidance",
+      answer: `Gemini API is temporarily busy (${tier.label} · AQI ${context.aqi}). Immediate guidance: ${tier.maskGuidance} ${tier.ventilationGuidance}`,
+    });
   } catch (error) {
     console.error("Unexpected copilot route error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return jsonResponse({ error: "Internal server error" }, { status: 500 });
   }
 }

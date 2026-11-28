@@ -20,6 +20,7 @@ import {
   VENTILATION_WINDOW_HOURS,
 } from "./constants";
 import type {
+  AirQualityScenario,
   AqiSeverity,
   AqiTierTheme,
   CollectiveImpactMetrics,
@@ -30,6 +31,7 @@ import type {
   LockdownZone,
   LowEmissionSwap,
   VentilationAnalysis,
+  WinterSmogDiagnostic,
 } from "./types";
 
 /**
@@ -343,11 +345,123 @@ export function computeCollectiveImpact(
     },
   ];
 
+  const weeklyTailpipePm25Kg = calcPm25Kg(clamped);
+  const weeklyCo2Tons = calcCo2Tons(clamped);
+  const equivalentCarsOffRoad = Math.round(clamped * CARS_OFF_ROAD_PER_HOME_RATIO);
+  const equivalentDieselBusesRemoved = Math.max(
+    1,
+    Math.round(equivalentCarsOffRoad / 14)
+  );
+  // 13 weeks (~90-day winter season); ~21 kg CO2 absorbed per mature urban tree/year
+  const winterTreesOffset = Math.max(
+    10,
+    Math.round((weeklyCo2Tons * 13 * 1000) / 21)
+  );
+  const estimatedNeighborhoodPm25DropPercent = Math.min(
+    28,
+    Number((Math.log10(clamped + 10) * 5.2).toFixed(1))
+  );
+
   return {
     households: clamped,
-    weeklyTailpipePm25Kg: calcPm25Kg(clamped),
-    weeklyCo2Tons: calcCo2Tons(clamped),
-    equivalentCarsOffRoad: Math.round(clamped * CARS_OFF_ROAD_PER_HOME_RATIO),
+    weeklyTailpipePm25Kg,
+    weeklyCo2Tons,
+    equivalentCarsOffRoad,
+    equivalentDieselBusesRemoved,
+    winterTreesOffset,
+    estimatedNeighborhoodPm25DropPercent,
     chartSeries,
+  };
+}
+
+/**
+ * Derives live winter-smog diagnostic signals (thermal inversion lock-in,
+ * cold-start commute peak, and stagnant air window) from hourly forecast data.
+ */
+export function analyzeWinterSmogDynamics(
+  scenario: AirQualityScenario
+): WinterSmogDiagnostic {
+  const { hourlyTrend, weather, ventilationAnalysis } = scenario;
+  const { bestWindow } = ventilationAnalysis;
+
+  const nightMorningPoints = hourlyTrend.filter((_, idx) => idx <= 8 || idx >= 19);
+  const afternoonPoints = hourlyTrend.filter((_, idx) => idx >= 12 && idx <= 16);
+  const morningCommutePoints = hourlyTrend.filter((_, idx) => idx >= 6 && idx <= 10);
+
+  const avgNightMorning =
+    nightMorningPoints.length > 0
+      ? nightMorningPoints.reduce((s, p) => s + p.pm25, 0) /
+        nightMorningPoints.length
+      : scenario.pollutants.pm25;
+  const avgAfternoon =
+    afternoonPoints.length > 0
+      ? Math.max(
+          1,
+          afternoonPoints.reduce((s, p) => s + p.pm25, 0) /
+            afternoonPoints.length
+        )
+      : Math.max(1, bestWindow.avgPm25);
+
+  const inversionSpikePercent = Math.max(
+    0,
+    Math.round(((avgNightMorning - avgAfternoon) / avgAfternoon) * 100)
+  );
+  const hasInversionLock =
+    inversionSpikePercent > 30 ||
+    weather.inversionRisk === "High" ||
+    weather.inversionRisk === "Severe";
+
+  const morningPeak = morningCommutePoints.reduce(
+    (best, pt) => (pt.pm25 > best.pm25 ? pt : best),
+    morningCommutePoints[0] ?? { hour: "08:00", pm25: scenario.pollutants.pm25, aqi: scenario.aqi }
+  );
+
+  return {
+    headline: hasInversionLock
+      ? `Cold air is trapping smoke near street level (+${inversionSpikePercent}% night/morning spike vs afternoon)`
+      : `Lighter winter haze today with ${weather.windKmh} km/h winds helping disperse afternoon smoke`,
+    signals: [
+      {
+        id: "thermal-inversion",
+        label: "Thermal Inversion Lock-in",
+        value: hasInversionLock
+          ? `+${inversionSpikePercent}% AM/Night`
+          : `${weather.inversionRisk} Risk`,
+        detail: hasInversionLock
+          ? "Cold night air acts like a lid, holding smoke close to street level until afternoon warmth."
+          : "Moderate temperature mixing keeps evening smog build-up slower today.",
+        severity:
+          weather.inversionRisk === "Severe"
+            ? "critical"
+            : hasInversionLock
+              ? "high"
+              : "moderate",
+      },
+      {
+        id: "cold-start-peak",
+        label: "Cold-Start Commute Peak",
+        value: `${Math.round(morningPeak.pm25)} µg/m³ @ ${morningPeak.hour}`,
+        detail:
+          "Cold car & scooter engines emit ~3× more PM2.5 in the first few minutes of morning runs.",
+        severity:
+          morningPeak.pm25 > 120
+            ? "critical"
+            : morningPeak.pm25 > 60
+              ? "high"
+              : "moderate",
+      },
+      {
+        id: "stagnant-air-window",
+        label: "Stagnant Air Window",
+        value: `${weather.windKmh} km/h · Open ${bestWindow.startHour}–${bestWindow.endHour}`,
+        detail: `Low wind slows smoke dispersal; brief ${bestWindow.startHour}–${bestWindow.endHour} airing avoids peak trapping.`,
+        severity:
+          weather.windKmh <= 6
+            ? "high"
+            : weather.windKmh <= 12
+              ? "moderate"
+              : "low",
+      },
+    ],
   };
 }

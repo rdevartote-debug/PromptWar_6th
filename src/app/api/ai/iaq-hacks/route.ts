@@ -1,192 +1,17 @@
 import { NextResponse } from "next/server";
-import type { z } from "zod";
+import { generateStructuredAI } from "@/lib/ai-runner";
+import { jsonResponse, validateJsonBody, withRateLimit } from "@/lib/api-utils";
 import { getAqiTierTheme } from "@/lib/calculations";
 import { buildAiCacheKey, geminiIaqCache } from "@/lib/cache";
-import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
+import { buildIaqFallback } from "@/lib/fallbacks";
 import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
-import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import {
   GeminiIaqPayloadSchema,
   IaqRequestSchema,
   PROMPT_INJECTION_GUARD,
   wrapUntrustedData,
 } from "@/lib/schemas";
-import type { IaqHack, IaqHacksResponse } from "@/lib/types";
-
-function buildDeterministicIaqFallback(
-  input: z.infer<typeof IaqRequestSchema>
-): IaqHacksResponse {
-  const { profile, airQuality } = input;
-
-  const hacks: IaqHack[] = [
-    {
-      id: "hack-living-seal",
-      room: "Living Room",
-      title: "Block Door & Window Gaps with Rolled Damp Towels",
-      difficulty: "Zero-Cost",
-      estimatedCost: "₹0 / $0",
-      stepByStep: [
-        "Roll up a damp cotton towel and press it firmly along the bottom gap of your balcony and main doors.",
-        "Pull heavy curtains shut over single-pane windows before sunset to block chilly drafts.",
-      ],
-      targetPollutant: "Outside Smog Leaking In",
-      indoorReductionPercent: 18,
-      impactExplanation:
-        "Stops outdoor smog from sneaking under door and window cracks (~18% cleaner room air).",
-      environmentalBenefit:
-        "Keeps indoor heat inside too, cutting winter room-heater electricity or fuel use.",
-    },
-    profile.ownsAirPurifier
-      ? {
-        id: "hack-living-hepa",
-        room: "Living Room",
-        title: "Clean Purifier Mesh & Run It with Doors Shut",
-        difficulty: "Zero-Cost",
-        estimatedCost: "₹0 / $0",
-        stepByStep: [
-          "Wipe or vacuum the outer mesh screen once a week so clogged dust doesn't slow down airflow.",
-          "Pull the purifier 1 foot away from the wall, shut the living room door, and run it on Medium or High.",
-        ],
-        targetPollutant: "Fine Smoke & Dust (PM2.5)",
-        indoorReductionPercent: 45,
-        impactExplanation:
-          "Keeps air flowing fast through the filter so it traps up to ~45% of fine smoke particles inside your closed room.",
-        environmentalBenefit:
-          "Clean pre-filters stop the fan motor from straining, cutting electricity draw and extending HEPA cartridge life.",
-      }
-      : {
-        id: "hack-living-corsi",
-        room: "Living Room",
-        title: "Make a Low-Cost Box-Fan Air Cleaner",
-        difficulty: "Low-Cost DIY",
-        estimatedCost: "Under ₹1,500",
-        stepByStep: [
-          "Tape a standard square box fan (pointing up) onto 4 replacement MERV-13 or HEPA filter panels shaped like a cube.",
-          "Seal every cardboard and edge gap with wide tape so all room air gets pulled right through the filters.",
-          "Run it on medium speed in the evening with living room doors closed.",
-        ],
-        targetPollutant: "Fine Smoke & Soot (PM2.5)",
-        indoorReductionPercent: 48,
-        impactExplanation:
-          "Pushes room air through real filter paper just like expensive purifiers, cutting indoor smoke by ~48% on a tight budget.",
-        environmentalBenefit:
-          "Uses an ordinary box fan and less plastic/shipping waste than buying multiple imported appliances.",
-      },
-    {
-      id: "hack-kitchen-exhaust",
-      room: "Kitchen",
-      title:
-        profile.cookingFuel === "biomass"
-          ? "Use Exhaust Fan & Electric Kettle While Cooking"
-          : "Run Exhaust Fan & Cover Pots While Cooking Dinner/Tadka",
-      difficulty: "Zero-Cost",
-      estimatedCost: "₹0 / $0",
-      stepByStep: [
-        "Turn on your kitchen chimney or exhaust fan 5 minutes before lighting the stove, and leave it on 15 minutes after.",
-        "Put a tight lid on boiling or simmering pots, and use a pressure cooker instead of open frying when possible.",
-      ],
-      targetPollutant: "Cooking Fumes (NO₂) & Oil Smoke",
-      indoorReductionPercent: 22,
-      impactExplanation:
-        "Pulls gas fumes and frying smoke straight outside before they drift into your living room and bedrooms (~22% drop).",
-      environmentalBenefit:
-        "Covered pots and pressure cooking cook faster and cut LPG/biomass gas burned by ~15–20%.",
-    },
-    {
-      id: "hack-kitchen-induction",
-      room: "Kitchen",
-      title: "Boil Water & Simmer Dal on Electric Kettle or Induction",
-      difficulty: "Upgrade",
-      estimatedCost: "₹2,000–₹3,500",
-      stepByStep: [
-        "Use an electric kettle for morning chai/water and an induction cooktop for slow simmering instead of an open flame.",
-        "Keep the kitchen door shut while cooking dinner so fumes stay contained.",
-      ],
-      targetPollutant: "Gas Fumes (NO₂) & Smoke",
-      indoorReductionPercent: 16,
-      impactExplanation:
-        "Removes open-flame fumes that get trapped indoors when winter windows are shut (~16% cleaner home air).",
-      environmentalBenefit:
-        "Eliminates direct combustion of fossil LPG or wood fuel indoors, lowering household CO₂ and soot.",
-    },
-    {
-      id: "hack-bedroom-mop",
-      room: "Bedroom",
-      title: "Do Wet Mopping Instead of Dry Sweeping",
-      difficulty: "Zero-Cost",
-      estimatedCost: "₹0 / $0",
-      stepByStep: [
-        "Swap dry brooms and feather dusters for a damp mop every morning so dust doesn't fly back into the air.",
-        "Wipe window sills, bedframes, and fan blades with a wet cloth twice a week.",
-      ],
-      targetPollutant: "Settled Floor Dust (PM10/PM2.5)",
-      indoorReductionPercent: 15,
-      impactExplanation:
-        "Dry brooms kick toxic smog dust right back up to where kids and elders breathe; wet mopping traps it cleanly (~15% drop).",
-      environmentalBenefit:
-        "Requires zero electricity or disposable filter cartridges while removing settled street soot permanently.",
-    },
-    {
-      id: "hack-bedroom-hepa",
-      room: "Bedroom",
-      title: "Turn One Bedroom into a Clean-Air Sleep Room",
-      difficulty: profile.ownsAirPurifier ? "Zero-Cost" : "Upgrade",
-      estimatedCost: profile.ownsAirPurifier ? "₹0 / $0" : "₹6,500–₹11,000",
-      stepByStep: [
-        "Set your purifier near the bed (not hidden behind curtains) and shut the bedroom door by 6:00 PM.",
-        "Stick cheap foam tape along the bedroom door frame so clean air stays inside all night.",
-      ],
-      targetPollutant: "Nighttime Smog (PM2.5)",
-      indoorReductionPercent: 42,
-      impactExplanation:
-        "Gives kids and seniors 8 hours of much cleaner air while cold night air traps heavy smog outside (~42% cleaner).",
-      environmentalBenefit:
-        "Filtering one closed sleeping room uses ~60% less energy than running multiple units across an open flat.",
-    },
-    {
-      id: "hack-entryway-airlock",
-      room: "Entryway",
-      title: "Leave Shoes & Winter Coats at the Front Door",
-      difficulty: "Zero-Cost",
-      estimatedCost: "₹0 / $0",
-      stepByStep: [
-        "Keep a damp doormat by the entrance and take off outdoor shoes right at the door.",
-        "Hang outdoor jackets and scarves on a hook in the hallway instead of tossing them on bedroom beds.",
-      ],
-      targetPollutant: "Street Dust & Soot Tracked Indoors",
-      indoorReductionPercent: 10,
-      impactExplanation:
-        "Stops street soot and heavy road dust clinging to shoe soles and wool coats from spreading onto carpets and pillows (~10% drop).",
-      environmentalBenefit:
-        "Cuts repeated vacuuming, laundry water, and indoor detergent use by keeping heavy street grime at the door.",
-    },
-    {
-      id: "hack-entryway-weatherstrip",
-      room: "Entryway",
-      title: "Stick a Rubber Sweep & Foam Strip on the Main Door",
-      difficulty: "Low-Cost DIY",
-      estimatedCost: "Under ₹450",
-      stepByStep: [
-        "Wipe the bottom of your main front door and press on a peel-and-stick rubber door sweep.",
-        "Run cheap self-adhesive foam tape along the top and side frame where daylight peeks through.",
-      ],
-      targetPollutant: "Hallway & Stairwell Smog Drafts",
-      indoorReductionPercent: 14,
-      impactExplanation:
-        "Blocks smoky stairwell drafts from blowing straight into your apartment all day and night (~14% cleaner indoor air).",
-      environmentalBenefit:
-        "Sealing drafts keeps rooms warmer naturally, reducing winter space-heater electricity demand.",
-    },
-  ];
-
-  return {
-    summary: `Tailored for ${airQuality.locationName} (PM2.5 ${airQuality.pm25} µg/m³) and your ${BUDGET_LABELS[profile.budgetPreference]} home (${profile.ownsAirPurifier ? "air purifier owned" : "no purifier yet"}, ${profile.cookingFuel.toUpperCase()} stove).`,
-    infiltrationBaselinePercent: 65,
-    hacks,
-    source: "demo-fallback",
-    generatedAt: new Date().toISOString(),
-  };
-}
+import type { IaqHacksResponse } from "@/lib/types";
 
 /**
  * POST /api/ai/iaq-hacks
@@ -194,30 +19,17 @@ function buildDeterministicIaqFallback(
  * budget tier, cooking fuel, and outdoor winter smog conditions.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, { namespace: "ai-iaq-hacks" });
-  if (!rateLimit.allowed) {
-    return buildRateLimitResponse(rateLimit);
-  }
+  const rateLimit = withRateLimit(request, "ai-iaq-hacks");
+  if (rateLimit instanceof NextResponse) return rateLimit;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
+  const validatedBody = await validateJsonBody(
+    request,
+    IaqRequestSchema,
+    "Invalid IAQ hacks request payload."
+  );
+  if (validatedBody instanceof NextResponse) return validatedBody;
 
-  const parsed = IaqRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid IAQ hacks request payload." },
-      { status: 400 }
-    );
-  }
-
-  const input = parsed.data;
+  const input = validatedBody.data;
   try {
     const tier = getAqiTierTheme(input.airQuality.aqi, input.airQuality.pm25);
     const cacheKey = buildAiCacheKey({
@@ -226,21 +38,6 @@ export async function POST(request: Request) {
       aqiTier: tier.severity,
       familyProfile: input.profile,
     });
-
-    const cachedIaq = geminiIaqCache.get(cacheKey);
-    if (cachedIaq) {
-      return NextResponse.json(cachedIaq, {
-        headers: { "X-Vayuguard-Cache": "HIT" },
-      });
-    }
-
-    const fallback = buildDeterministicIaqFallback(input);
-
-    if (!isGeminiConfigured()) {
-      return NextResponse.json(fallback, {
-        headers: { "X-Vayuguard-Cache": "MISS" },
-      });
-    }
 
     const { profile, airQuality } = input;
     const systemInstruction = [
@@ -306,52 +103,28 @@ REQUIREMENTS:
   ]
 }`;
 
-    const aiResult = await generateWithModelFallback({
-      contents: prompt,
+    const { result, cacheHit } = await generateStructuredAI({
+      cacheKey,
+      prompt,
       systemInstruction,
-      responseMimeType: "application/json",
-      temperature: 0.35,
+      outputSchema: GeminiIaqPayloadSchema,
+      fallback: buildIaqFallback(input),
+      cacheStore: geminiIaqCache,
+      mapResult: (parsed, model): IaqHacksResponse => ({
+        summary: parsed.summary,
+        infiltrationBaselinePercent: 65,
+        hacks: parsed.hacks,
+        source: "gemini",
+        model,
+        generatedAt: new Date().toISOString(),
+      }),
     });
 
-    if (!aiResult) {
-      return NextResponse.json(fallback);
-    }
-
-    try {
-      const cleaned = aiResult.text
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const parsedJson: unknown = JSON.parse(cleaned);
-      const validated = GeminiIaqPayloadSchema.safeParse(parsedJson);
-
-      if (!validated.success) {
-        return NextResponse.json(fallback);
-      }
-
-      const responsePayload: IaqHacksResponse = {
-        summary: validated.data.summary,
-        infiltrationBaselinePercent: 65,
-        hacks: validated.data.hacks,
-        source: "gemini",
-        model: aiResult.model,
-        generatedAt: new Date().toISOString(),
-      };
-
-      geminiIaqCache.set(cacheKey, responsePayload);
-      return NextResponse.json(responsePayload, {
-        headers: { "X-Vayuguard-Cache": "MISS" },
-      });
-    } catch (err) {
-      console.error("Failed to parse Gemini IAQ hacks JSON:", err);
-      return NextResponse.json(fallback);
-    }
+    return jsonResponse(result, {
+      headers: { "X-Vayuguard-Cache": cacheHit ? "HIT" : "MISS" },
+    });
   } catch (error) {
     console.error("Unexpected iaq-hacks route error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return jsonResponse({ error: "Internal server error" }, { status: 500 });
   }
 }

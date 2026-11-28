@@ -34,9 +34,14 @@ export function CreatePledgeForm({
   const [newNeighborhood, setNewNeighborhood] = useState("");
   const [newImpactTag, setNewImpactTag] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  const titleInvalid = submitted && newTitle.trim().length === 0;
+  const descInvalid = submitted && newDescription.trim().length === 0;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSubmitted(true);
     const title = newTitle.trim();
     const description = newDescription.trim();
     if (!title || !description) return;
@@ -67,6 +72,7 @@ export function CreatePledgeForm({
 
   return (
     <motion.form
+      noValidate
       initial={{ height: 0, opacity: 0 }}
       animate={{ height: "auto", opacity: 1 }}
       exit={{ height: 0, opacity: 0 }}
@@ -87,11 +93,18 @@ export function CreatePledgeForm({
             type="text"
             required
             maxLength={120}
+            aria-invalid={titleInvalid}
+            aria-describedby={titleInvalid ? "pledge-title-error" : undefined}
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="e.g., Gate-2 No-Idling School Zone"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
           />
+          {titleInvalid && (
+            <p id="pledge-title-error" className="mt-1 text-[11px] text-rose-700">
+              Please enter an initiative title.
+            </p>
+          )}
         </div>
 
         <div>
@@ -163,11 +176,18 @@ export function CreatePledgeForm({
           id="pledge-desc"
           required
           rows={2}
+          aria-invalid={descInvalid}
+          aria-describedby={descInvalid ? "pledge-desc-error" : undefined}
           value={newDescription}
           onChange={(e) => setNewDescription(e.target.value)}
           placeholder="Describe what participating families commit to do..."
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
         />
+        {descInvalid && (
+          <p id="pledge-desc-error" className="mt-1 text-[11px] text-rose-700">
+            Please describe the action steps for neighbors.
+          </p>
+        )}
       </div>
 
       <div className="flex justify-end gap-2">

@@ -51,12 +51,12 @@ export function FormattedMarkdown({ content }: { content: string }) {
         if (line.startsWith("### ") || line.startsWith("## ")) {
           const headingText = line.replace(/^#{2,3}\s+/, "");
           return (
-            <h4
+            <h3
               key={`h-${idx}`}
               className="pt-1 text-xs font-semibold text-slate-900"
             >
               {renderInlineFormatting(headingText)}
-            </h4>
+            </h3>
           );
         }
 

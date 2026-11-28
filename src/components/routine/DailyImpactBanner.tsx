@@ -43,6 +43,17 @@ function AnimatedNumber({
   );
 }
 
+type ProjectionHorizon = "today" | "week" | "winter";
+
+const HORIZON_CONFIG: Record<
+  ProjectionHorizon,
+  { label: string; multiplier: number; suffix: string }
+> = {
+  today: { label: "Today", multiplier: 1, suffix: "today" },
+  week: { label: "This Week", multiplier: 7, suffix: "this week" },
+  winter: { label: "90-Day Winter", multiplier: 90, suffix: "over 90d winter" },
+};
+
 export function DailyImpactBanner({
   plan,
   impact,
@@ -52,6 +63,11 @@ export function DailyImpactBanner({
   onOpenProfileModal,
   onRegenerate,
 }: DailyImpactBannerProps) {
+  const [horizon, setHorizon] = useState<ProjectionHorizon>("today");
+  const { multiplier, suffix } = HORIZON_CONFIG[horizon];
+  const projectedCo2 = impact.totalCo2SavedKg * multiplier;
+  const projectedPm25 = impact.totalPm25AvoidedGrams * multiplier;
+
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
       <div
@@ -116,19 +132,46 @@ export function DailyImpactBanner({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-slate-500">
+          Projection Horizon:
+        </span>
+        <div
+          role="group"
+          aria-label="Impact projection horizon"
+          className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+        >
+          {(["today", "week", "winter"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={horizon === key}
+              onClick={() => setHorizon(key)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
+                horizon === key
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {HORIZON_CONFIG[key].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3.5">
           <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             <span>CO₂ Avoided</span>
             <Leaf className="h-3.5 w-3.5 text-emerald-600" />
           </div>
           <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums text-slate-900">
-            <AnimatedNumber value={impact.totalCo2SavedKg} decimals={1} />{" "}
+            <AnimatedNumber value={projectedCo2} decimals={1} />{" "}
             <span className="text-xs font-medium text-slate-500">kg</span>
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
-            −<AnimatedNumber value={impact.totalPm25AvoidedGrams} decimals={1} /> g
-            PM2.5 avoided
+            −<AnimatedNumber value={projectedPm25} decimals={1} /> g
+            PM2.5 avoided ({suffix})
           </p>
         </div>
 

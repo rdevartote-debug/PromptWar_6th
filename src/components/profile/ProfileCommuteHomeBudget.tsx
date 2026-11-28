@@ -148,12 +148,19 @@ export function ProfileCommuteHomeBudget({
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-slate-500">
+            <label
+              htmlFor="profile-cooking-fuel"
+              className="block text-[11px] font-medium text-slate-500"
+            >
               Cooking Fuel
-            </p>
+            </label>
             <div className="relative">
-              <Flame className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Flame
+                className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400"
+                aria-hidden="true"
+              />
               <select
+                id="profile-cooking-fuel"
                 value={draft.cookingFuel}
                 onChange={(e) =>
                   onUpdateDraft((prev) => ({

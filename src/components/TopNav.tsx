@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { motion } from "framer-motion";
 import {
   Compass,
@@ -77,6 +78,30 @@ export function TopNav({
   onRefreshLive,
 }: TopNavProps) {
   const theme = getAqiTierTheme(scenario.aqi, scenario.pollutants.pm25);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % NAV_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + NAV_TABS.length) % NAV_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = NAV_TABS.length - 1;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const targetTab = NAV_TABS[nextIndex];
+    if (targetTab) {
+      onSelectTab(targetTab.id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  }
 
   return (
     <>
@@ -99,7 +124,7 @@ export function TopNav({
               {/* Brand Logo */}
               <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
                 <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-900 text-white shadow-xs">
-                  <Wind className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+                  <Wind className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
                   <motion.span
                     initial={false}
                     animate={{ backgroundColor: theme.accentHex }}
@@ -140,21 +165,27 @@ export function TopNav({
             <div className="hidden md:flex items-center justify-between border-t border-slate-200/70">
               <nav aria-label="Primary">
                 <div role="tablist" className="flex items-center gap-1 py-1.5">
-                  {NAV_TABS.map((tab) => {
+                  {NAV_TABS.map((tab, index) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
+                        ref={(el) => {
+                          tabRefs.current[index] = el;
+                        }}
+                        id={`tab-${tab.id}`}
                         type="button"
                         role="tab"
                         aria-selected={isActive}
+                        aria-controls={`tabpanel-${tab.id}`}
+                        tabIndex={isActive ? 0 : -1}
                         onClick={() => onSelectTab(tab.id)}
-                        className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium active:scale-[0.98] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${
-                          isActive
-                            ? "text-white"
-                            : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
-                        }`}
+                        onKeyDown={(e) => handleTabKeyDown(e, index)}
+                        className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium active:scale-[0.98] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${isActive
+                          ? "text-white"
+                          : "text-slate-600 hover:bg-white/80 hover:text-slate-900"
+                          }`}
                       >
                         {isActive && (
                           <motion.span
@@ -167,7 +198,7 @@ export function TopNav({
                             className="absolute inset-0 rounded-md bg-slate-900 shadow-xs"
                           />
                         )}
-                        <Icon className="relative z-10 h-3.5 w-3.5" />
+                        <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
                         <span className="relative z-10">{tab.label}</span>
                       </button>
                     );
@@ -176,7 +207,7 @@ export function TopNav({
               </nav>
 
               <div className="hidden lg:flex items-center gap-2 text-[11px] text-slate-600">
-                <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
+                <ShieldCheck className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 <span>{scenario.updatedAtLabel}</span>
               </div>
             </div>

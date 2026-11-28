@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
   buildClientAiCacheKey,
   useVayuGuardData,
 } from "@/components/VayuGuardDataContext";
 import { DailyImpactBanner } from "@/components/routine/DailyImpactBanner";
+import { MemberGuidanceStrip } from "@/components/routine/MemberGuidanceStrip";
 import { RoutineSkeleton } from "@/components/routine/RoutineSkeleton";
+import { RoutineSummaryCard } from "@/components/routine/RoutineSummaryCard";
 import { RoutineTimeline } from "@/components/routine/RoutineTimeline";
 import { SustainableSwapCard } from "@/components/routine/SustainableSwapCard";
+import { useAiSection } from "@/hooks/useAiSection";
 import {
   computeDailyRoutineImpact,
   getAqiTierTheme,
@@ -25,10 +28,6 @@ interface DailyRoutineViewProps {
   onOpenProfileModal: () => void;
 }
 
-function isAbortError(err: unknown): boolean {
-  return err instanceof DOMException && err.name === "AbortError";
-}
-
 export function DailyRoutineView({
   scenario,
   familyProfile,
@@ -43,15 +42,10 @@ export function DailyRoutineView({
   );
 
   const cachedEntry = routineCache[cacheKey];
-  const plan = cachedEntry?.plan ?? null;
   const checkedSwapIds = useMemo(
     () => cachedEntry?.checkedSwapIds ?? [],
     [cachedEntry?.checkedSwapIds]
   );
-
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedEntry);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const activeAbortRef = useRef<AbortController | null>(null);
 
   const theme = useMemo(
     () => getAqiTierTheme(scenario.aqi, scenario.pollutants.pm25),
@@ -98,60 +92,18 @@ export function DailyRoutineView({
     [familyProfile, scenario]
   );
 
-  const handleRegenerate = useCallback(async () => {
-    activeAbortRef.current?.abort();
-    const controller = new AbortController();
-    activeAbortRef.current = controller;
-
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const data = await fetchRoutineData(controller.signal);
-      if (controller.signal.aborted) return;
-      setRoutinePlan(cacheKey, data);
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setErrorMessage("Could not generate today's routine. Please retry.");
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, [cacheKey, fetchRoutineData, setRoutinePlan]);
-
-  useEffect(() => {
-    if (cachedEntry) {
-      return;
-    }
-
-    const controller = new AbortController();
-    activeAbortRef.current = controller;
-
-    const timer = window.setTimeout(() => {
-      if (controller.signal.aborted) return;
-      setIsLoading(true);
-      setErrorMessage(null);
-      fetchRoutineData(controller.signal)
-        .then((data) => {
-          if (controller.signal.aborted) return;
-          setRoutinePlan(cacheKey, data);
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          setErrorMessage("Could not generate today's routine. Please retry.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) {
-            setIsLoading(false);
-          }
-        });
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [cachedEntry, cacheKey, fetchRoutineData, setRoutinePlan]);
+  const {
+    data: plan,
+    isLoading,
+    errorMessage,
+    handleRegenerate,
+  } = useAiSection<DailyRoutinePlan>({
+    cachedData: cachedEntry?.plan ?? null,
+    cacheKey,
+    fetcher: fetchRoutineData,
+    onSuccess: setRoutinePlan,
+    errorFallbackMessage: "Could not generate today's routine. Please retry.",
+  });
 
   const handleToggleSwap = useCallback(
     (swapId: string) => {
@@ -194,24 +146,16 @@ export function DailyRoutineView({
 
       {!showLoading && plan && (
         <>
-          <div
-            className="rounded-2xl border border-slate-200/80 bg-white p-5 border-l-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-colors duration-300"
-            style={{ borderLeftColor: theme.accentHex }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Today&apos;s Plan at a Glance · {scenario.locationName}
-              </span>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors duration-300 ${theme.pillBgClass} ${theme.pillTextClass} ${theme.pillBorderClass}`}
-              >
-                AQI {scenario.aqi} · {theme.label}
-              </span>
-            </div>
-            <p className="text-sm font-medium text-slate-900 leading-relaxed">
-              {plan.executiveSummary}
-            </p>
-          </div>
+          <RoutineSummaryCard
+            locationName={scenario.locationName}
+            aqi={scenario.aqi}
+            executiveSummary={plan.executiveSummary}
+            theme={theme}
+          />
+
+          {plan.memberGuidance && plan.memberGuidance.length > 0 && (
+            <MemberGuidanceStrip guidance={plan.memberGuidance} />
+          )}
 
           <div className="grid gap-6 lg:grid-cols-12">
             <RoutineTimeline timeBlocks={plan.timeBlocks} />

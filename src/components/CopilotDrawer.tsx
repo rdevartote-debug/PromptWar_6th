@@ -6,7 +6,7 @@ import { CopilotDrawerHeader } from "@/components/copilot/CopilotDrawerHeader";
 import { CopilotMessageList } from "@/components/copilot/CopilotMessageList";
 import { CopilotPromptComposer } from "@/components/copilot/CopilotPromptComposer";
 import { getAqiTierTheme } from "@/lib/calculations";
-import { useDialogFocusTrap } from "@/lib/use-dialog-focus-trap";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import type {
   AirQualityScenario,
   CopilotMessage,
@@ -35,9 +35,9 @@ export function CopilotDrawer({
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const drawerRef = useRef<HTMLElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
 
-  useDialogFocusTrap(isOpen, drawerRef, onClose);
+  useFocusTrap(isOpen, drawerRef, onClose);
 
   useEffect(() => {
     return () => {
@@ -217,7 +217,7 @@ export function CopilotDrawer({
             className="fixed inset-0 z-40 bg-slate-900/25 backdrop-blur-[1px]"
           />
 
-          <motion.aside
+          <motion.div
             ref={drawerRef}
             tabIndex={-1}
             initial={{ x: "100%" }}
@@ -246,7 +246,7 @@ export function CopilotDrawer({
               onInputChange={setInput}
               onSubmitQuestion={(q) => void sendQuestion(q)}
             />
-          </motion.aside>
+          </motion.div>
         </>
       )}
     </AnimatePresence>

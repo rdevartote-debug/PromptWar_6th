@@ -136,6 +136,8 @@ export function IndoorSimulatorWidget({
                     <motion.button
                       key={`sim-${hack.id}`}
                       type="button"
+                      role="switch"
+                      aria-checked={active}
                       whileTap={{ scale: 0.97 }}
                       onClick={() => onToggleHack(hack.id)}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
@@ -145,9 +147,9 @@ export function IndoorSimulatorWidget({
                       }`}
                     >
                       {active ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                       ) : (
-                        <Circle className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+                        <Circle className="h-3.5 w-3.5 text-slate-300 shrink-0" aria-hidden="true" />
                       )}
                       <span className="truncate max-w-[190px]">
                         {hack.title}

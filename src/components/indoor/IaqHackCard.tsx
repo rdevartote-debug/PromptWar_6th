@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Circle } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import type { IaqDifficulty, IaqHack } from "@/lib/types";
 
 interface IaqHackCardProps {
@@ -68,9 +68,26 @@ export function IaqHackCard({ hack, isApplied, onToggle }: IaqHackCardProps) {
           ))}
         </ol>
 
-        <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-[11px] space-y-1.5 leading-relaxed">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
+            1. Your Choice
+          </span>
+          <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+          <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900">
+            2. How It Works
+          </span>
+          <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
+          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-900">
+            3. Direct Impact
+          </span>
+        </div>
+
+        <div
+          id={`iaq-impact-${hack.id}`}
+          className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-[11px] space-y-1.5 leading-relaxed"
+        >
           <span className="inline-flex items-center rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700">
-            Direct Impact
+            How It Works &amp; Direct Impact
           </span>
           <p className="text-slate-700">
             <strong className="text-slate-900">
@@ -96,8 +113,10 @@ export function IaqHackCard({ hack, isApplied, onToggle }: IaqHackCardProps) {
         </span>
         <button
           type="button"
+          role="switch"
+          aria-checked={isApplied}
+          aria-describedby={`iaq-impact-${hack.id}`}
           onClick={() => onToggle(hack.id)}
-          aria-pressed={isApplied}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer ${
             isApplied
               ? "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
@@ -106,12 +125,12 @@ export function IaqHackCard({ hack, isApplied, onToggle }: IaqHackCardProps) {
         >
           {isApplied ? (
             <>
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Done at Home</span>
             </>
           ) : (
             <>
-              <Circle className="h-3.5 w-3.5 text-slate-400" />
+              <Circle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               <span>Try This</span>
             </>
           )}

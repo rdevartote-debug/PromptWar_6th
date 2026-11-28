@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   buildClientAiCacheKey,
   useVayuGuardData,
 } from "@/components/VayuGuardDataContext";
 import { IaqFilterBar } from "@/components/indoor/IaqFilterBar";
-import { IaqHackCard } from "@/components/indoor/IaqHackCard";
+import { IaqFilteredGrid } from "@/components/indoor/IaqFilteredGrid";
 import { IndoorSimulatorWidget } from "@/components/indoor/IndoorSimulatorWidget";
 import { MythVsFactCard } from "@/components/indoor/MythVsFactCard";
+import { useAiSection } from "@/hooks/useAiSection";
 import { simulateIndoorAirQuality } from "@/lib/calculations";
 import { DEFAULT_INDOOR_INFILTRATION_PERCENT } from "@/lib/constants";
 import type {
@@ -25,8 +26,35 @@ interface IndoorAirLabViewProps {
   onOpenProfileModal: () => void;
 }
 
-function isAbortError(err: unknown): boolean {
-  return err instanceof DOMException && err.name === "AbortError";
+function IaqSkeletonGrid() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Loading indoor air hacks"
+      className="grid gap-4 md:grid-cols-2 animate-pulse"
+    >
+      {[0, 1, 2, 3].map((idx) => (
+        <div
+          key={`skel-iaq-${idx}`}
+          className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex gap-2">
+              <div className="h-5 w-20 rounded bg-slate-200" />
+              <div className="h-5 w-20 rounded-full bg-slate-200" />
+            </div>
+            <div className="h-5 w-16 rounded bg-slate-200" />
+          </div>
+          <div className="h-4 w-3/4 rounded bg-slate-200" />
+          <div className="space-y-2">
+            <div className="h-3 w-full rounded bg-slate-100" />
+            <div className="h-3 w-5/6 rounded bg-slate-100" />
+          </div>
+          <div className="h-10 w-full rounded-lg bg-slate-100" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function IndoorAirLabView({
@@ -43,19 +71,15 @@ export function IndoorAirLabView({
   );
 
   const cachedEntry = iaqCache[cacheKey];
-  const data = cachedEntry?.data ?? null;
   const appliedHackIds = useMemo(
     () => cachedEntry?.appliedHackIds ?? [],
     [cachedEntry?.appliedHackIds]
   );
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedEntry);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<"All" | IaqRoom>("All");
   const [selectedDifficulty, setSelectedDifficulty] = useState<
     "All Levels" | IaqDifficulty
   >("All Levels");
-  const activeAbortRef = useRef<AbortController | null>(null);
 
   const fetchIaqHacks = useCallback(
     async (signal: AbortSignal): Promise<IaqHacksResponse> => {
@@ -95,60 +119,14 @@ export function IndoorAirLabView({
     [familyProfile, scenario]
   );
 
-  const handleRegenerate = useCallback(async () => {
-    activeAbortRef.current?.abort();
-    const controller = new AbortController();
-    activeAbortRef.current = controller;
-
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const payload = await fetchIaqHacks(controller.signal);
-      if (controller.signal.aborted) return;
-      setIaqData(cacheKey, payload);
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setErrorMessage("Could not load indoor air hacks. Please retry.");
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, [cacheKey, fetchIaqHacks, setIaqData]);
-
-  useEffect(() => {
-    if (cachedEntry) {
-      return;
-    }
-
-    const controller = new AbortController();
-    activeAbortRef.current = controller;
-
-    const timer = window.setTimeout(() => {
-      if (controller.signal.aborted) return;
-      setIsLoading(true);
-      setErrorMessage(null);
-      fetchIaqHacks(controller.signal)
-        .then((payload) => {
-          if (controller.signal.aborted) return;
-          setIaqData(cacheKey, payload);
-        })
-        .catch((err) => {
-          if (isAbortError(err)) return;
-          setErrorMessage("Could not load indoor air hacks. Please retry.");
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) {
-            setIsLoading(false);
-          }
-        });
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [cachedEntry, cacheKey, fetchIaqHacks, setIaqData]);
+  const { data, isLoading, errorMessage, handleRegenerate } =
+    useAiSection<IaqHacksResponse>({
+      cachedData: cachedEntry?.data ?? null,
+      cacheKey,
+      fetcher: fetchIaqHacks,
+      onSuccess: setIaqData,
+      errorFallbackMessage: "Could not load indoor air hacks. Please retry.",
+    });
 
   const handleToggleHack = useCallback(
     (id: string) => {
@@ -164,6 +142,11 @@ export function IndoorAirLabView({
   const handleRefresh = useCallback(() => {
     void handleRegenerate();
   }, [handleRegenerate]);
+
+  const handleResetFilters = useCallback(() => {
+    setSelectedRoom("All");
+    setSelectedDifficulty("All Levels");
+  }, []);
 
   const hacks = useMemo(() => data?.hacks ?? [], [data]);
   const appliedHacks = useMemo(
@@ -219,70 +202,28 @@ export function IndoorAirLabView({
         onSelectDifficulty={setSelectedDifficulty}
       />
 
-      {showLoading && (
-        <div
-          aria-busy="true"
-          aria-label="Loading indoor air hacks"
-          className="grid gap-4 md:grid-cols-2 animate-pulse"
-        >
-          {[0, 1, 2, 3].map((idx) => (
-            <div
-              key={`skel-iaq-${idx}`}
-              className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex gap-2">
-                  <div className="h-5 w-20 rounded bg-slate-200" />
-                  <div className="h-5 w-20 rounded-full bg-slate-200" />
-                </div>
-                <div className="h-5 w-16 rounded bg-slate-200" />
-              </div>
-              <div className="h-4 w-3/4 rounded bg-slate-200" />
-              <div className="space-y-2">
-                <div className="h-3 w-full rounded bg-slate-100" />
-                <div className="h-3 w-5/6 rounded bg-slate-100" />
-              </div>
-              <div className="h-10 w-full rounded-lg bg-slate-100" />
-            </div>
-          ))}
-        </div>
-      )}
+      <div
+        id="iaq-hacks-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`iaq-room-tab-${selectedRoom.toLowerCase().replace(/\s+/g, "-")}`}
+      >
+        {showLoading && <IaqSkeletonGrid />}
 
-      {errorMessage && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
-          {errorMessage}
-        </div>
-      )}
+        {errorMessage && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-xs text-rose-900">
+            {errorMessage}
+          </div>
+        )}
 
-      {!showLoading && data && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {filteredHacks.map((hack) => (
-            <IaqHackCard
-              key={hack.id}
-              hack={hack}
-              isApplied={appliedHackIds.includes(hack.id)}
-              onToggle={handleToggleHack}
-            />
-          ))}
-        </div>
-      )}
-
-      {!showLoading && data && filteredHacks.length === 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
-          No hacks match the selected room and difficulty filters. Try selecting{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedRoom("All");
-              setSelectedDifficulty("All Levels");
-            }}
-            className="font-semibold text-slate-900 underline cursor-pointer"
-          >
-            All Rooms &amp; All Levels
-          </button>
-          .
-        </div>
-      )}
+        {!showLoading && data && (
+          <IaqFilteredGrid
+            hacks={filteredHacks}
+            appliedHackIds={appliedHackIds}
+            onToggleHack={handleToggleHack}
+            onResetFilters={handleResetFilters}
+          />
+        )}
+      </div>
 
       <MythVsFactCard />
     </section>

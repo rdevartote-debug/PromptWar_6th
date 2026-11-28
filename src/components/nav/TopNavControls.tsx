@@ -57,7 +57,7 @@ export function TopNavControls({
         <span
           className={`h-2 w-2 rounded-full shrink-0 transition-colors duration-300 ${theme.dotClass}`}
         />
-        <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-80" />
+        <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 opacity-80" aria-hidden="true" />
         <span className="max-w-[90px] sm:max-w-[170px] truncate font-semibold">
           {scenario.shortLabel}
         </span>
@@ -76,6 +76,7 @@ export function TopNavControls({
           >
             <RefreshCw
               className={`h-3 w-3 ${isLoadingLive ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
           </button>
         )}
@@ -87,7 +88,7 @@ export function TopNavControls({
           Demo Scenario Switcher
         </label>
         <div className="pointer-events-none absolute left-2.5 flex items-center gap-1.5 text-slate-600">
-          <Activity className="h-3.5 w-3.5" />
+          <Activity className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden xl:inline text-[11px] font-medium uppercase tracking-wide text-slate-600">
             Scenario:
           </span>
@@ -104,7 +105,7 @@ export function TopNavControls({
             </option>
           ))}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-500" />
+        <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
       </div>
 
       {/* Family Profile Button */}
@@ -114,7 +115,7 @@ export function TopNavControls({
         aria-label="Open Family Profile"
         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/90 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-400 active:scale-[0.98] transition-all cursor-pointer shrink-0"
       >
-        <UserCog className="h-3.5 w-3.5 text-slate-600" />
+        <UserCog className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
         <span className="hidden sm:inline">Family Profile</span>
         <span className="font-mono tabular-nums text-[11px] text-slate-600">
           ({familyProfile.totalMembers})
@@ -138,7 +139,7 @@ export function TopNavControls({
             : "border-slate-300/90 bg-white text-slate-800 hover:bg-slate-50 hover:border-slate-400"
         }`}
       >
-        <MessageSquareText className="h-3.5 w-3.5" />
+        <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
         <span>AI Copilot</span>
       </button>
     </div>

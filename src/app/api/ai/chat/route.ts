@@ -1,4 +1,6 @@
+import { NextResponse } from "next/server";
 import type { z } from "zod";
+import { validateJsonBody, withRateLimit } from "@/lib/api-utils";
 import { getAqiTierTheme, getCigaretteEquivalent } from "@/lib/calculations";
 import {
   generateStreamWithModelFallback,
@@ -9,7 +11,6 @@ import {
   COMMUTE_MODE_LABELS,
   SENSITIVE_GROUP_OPTIONS,
 } from "@/lib/profile";
-import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import {
   ChatRequestSchema,
   PROMPT_INJECTION_GUARD,
@@ -93,27 +94,17 @@ function streamTextAsResponse(
  * AQI, 24-hour forecast windows, and household FamilyProfile.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, { namespace: "ai-chat" });
-  if (!rateLimit.allowed) {
-    return buildRateLimitResponse(rateLimit);
-  }
+  const rateLimit = withRateLimit(request, "ai-chat");
+  if (rateLimit instanceof NextResponse) return rateLimit;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON request body." }, { status: 400 });
-  }
+  const validatedBody = await validateJsonBody(
+    request,
+    ChatRequestSchema,
+    "Invalid chat request payload."
+  );
+  if (validatedBody instanceof NextResponse) return validatedBody;
 
-  const parsed = ChatRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return Response.json(
-      { error: "Invalid chat request payload." },
-      { status: 400 }
-    );
-  }
-
-  const input = parsed.data;
+  const input = validatedBody.data;
   try {
     const { messages, airQuality, profile } = input;
     const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
@@ -126,8 +117,7 @@ export async function POST(request: Request) {
       airQuality.hourlySample
         ?.filter((_, idx) => idx % 3 === 0)
         .map(
-          (pt) =>
-            `${sanitizePromptText(pt.hour, 20)}:${pt.pm25}µg/m³`
+          (pt) => `${sanitizePromptText(pt.hour, 20)}:${pt.pm25}µg/m³`
         )
         .join(", ") ?? "24h profile active";
 

@@ -105,7 +105,10 @@ export function NeighborhoodPledgesSection({
                 {pledge.description}
               </p>
 
-              <div className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] space-y-1 leading-snug">
+              <div
+                id={`pledge-impact-${pledge.id}`}
+                className="rounded-lg border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] space-y-1 leading-snug"
+              >
                 <span className="inline-flex items-center rounded bg-white border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-700">
                   Direct Impact
                 </span>
@@ -134,8 +137,10 @@ export function NeighborhoodPledgesSection({
 
               <button
                 type="button"
+                role="switch"
+                aria-checked={pledge.joined}
+                aria-describedby={`pledge-impact-${pledge.id}`}
                 onClick={() => onToggleJoin(pledge.id)}
-                aria-pressed={pledge.joined}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer ${
                   pledge.joined
                     ? "border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800"
@@ -144,12 +149,12 @@ export function NeighborhoodPledgesSection({
               >
                 {pledge.joined ? (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Joined Pledge</span>
                   </>
                 ) : (
                   <>
-                    <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
+                    <ShieldCheck className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                     <span>Join Pledge</span>
                   </>
                 )}

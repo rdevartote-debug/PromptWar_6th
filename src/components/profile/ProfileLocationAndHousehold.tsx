@@ -63,10 +63,20 @@ export function ProfileLocationAndHousehold({
 
         {draft.locationPreset === "Custom" && (
           <div className="pt-1">
+            <label htmlFor="custom-city-input" className="sr-only">
+              Custom city name
+            </label>
             <input
+              id="custom-city-input"
               type="text"
               value={draft.customCity}
               maxLength={100}
+              aria-invalid={draft.customCity.trim().length === 0}
+              aria-describedby={
+                draft.customCity.trim().length === 0
+                  ? "custom-city-error"
+                  : undefined
+              }
               onChange={(e) =>
                 onUpdateDraft((prev) => ({
                   ...prev,
@@ -77,6 +87,14 @@ export function ProfileLocationAndHousehold({
               required
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
             />
+            {draft.customCity.trim().length === 0 && (
+              <p
+                id="custom-city-error"
+                className="mt-1 text-[11px] text-rose-700"
+              >
+                Please enter a city name when Custom location is selected.
+              </p>
+            )}
           </div>
         )}
 

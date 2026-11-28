@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server";
-import type { z } from "zod";
+import { generateStructuredAI } from "@/lib/ai-runner";
+import { jsonResponse, validateJsonBody, withRateLimit } from "@/lib/api-utils";
 import { getAqiTierTheme } from "@/lib/calculations";
 import { buildAiCacheKey, geminiRoutineCache } from "@/lib/cache";
-import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
-import {
-  BUDGET_LABELS,
-  COMMUTE_MODE_LABELS,
-  SENSITIVE_GROUP_OPTIONS,
-} from "@/lib/profile";
-import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
+import { buildRoutineFallback } from "@/lib/fallbacks";
+import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
 import {
   GeminiRoutinePayloadSchema,
   PROMPT_INJECTION_GUARD,
@@ -18,244 +14,23 @@ import {
 } from "@/lib/schemas";
 import type { DailyRoutinePlan } from "@/lib/types";
 
-function buildDeterministicFallback(
-  input: z.infer<typeof RoutineRequestSchema>
-): DailyRoutinePlan {
-  const { profile, airQuality } = input;
-  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
-  const { bestWindow, lockdownZones } = airQuality;
-  const morningZone = lockdownZones[0];
-  const isSevere = airQuality.pm25 > 120;
-  const isModerateOrWorse = airQuality.pm25 > 60;
-
-  const sensitiveNames = SENSITIVE_GROUP_OPTIONS.filter((g) =>
-    profile.sensitiveGroups.includes(g.id)
-  ).map((g) => g.shortLabel);
-
-  const sensitiveLabel =
-    sensitiveNames.length > 0
-      ? sensitiveNames.join(", ")
-      : `${profile.totalMembers}-member household`;
-
-  const commuteText = COMMUTE_MODE_LABELS[profile.commuteMode];
-
-  const executiveSummary = isSevere
-    ? `${airQuality.locationName} has heavy winter smog today (AQI ${airQuality.aqi}) because cold, still air is trapping smoke close to street level for ${sensitiveLabel}. Keep doors and windows shut until ${bestWindow.startHour}–${bestWindow.endHour}, and wear a tight N95 mask on any ${commuteText} trip.`
-    : `${airQuality.locationName} has ${tier.label.toLowerCase()} haze today (AQI ${airQuality.aqi}) with ${airQuality.windKmh} km/h winds. Protect ${sensitiveLabel} during the busy morning rush and open windows only during ${bestWindow.startHour}–${bestWindow.endHour}.`;
-
-  const commuteAction =
-    profile.commuteMode === "car"
-      ? "Keep car windows rolled up and turn on the cabin 'recirculate air' button so traffic smoke stays out."
-      : profile.commuteMode === "two-wheeler" || profile.commuteMode === "walk-cycle"
-        ? "Wear a snug N95 mask and glasses on your ride, and stop a little back from bus exhaust pipes at red lights."
-        : profile.commuteMode === "public-transit"
-          ? "Wear a tight N95 mask on open platforms and walks, and pick closed AC metro cars when you can."
-          : "Keep front and balcony doors shut during morning rush hour and save errands for midday.";
-
-  const cookingSwap =
-    profile.cookingFuel === "biomass"
-      ? {
-          id: "swap-cooking",
-          category: "Cleaner Cooking",
-          currentHabit: "Cooking dinner indoors on wood or biomass",
-          sustainableAlternative:
-            "Boil water and cook quick meals on an electric kettle, induction, or vented LPG",
-          directImpactMetrics: {
-            co2SavedKg: 2.8,
-            pm25AvoidedGrams: 18.4,
-            personalExposureReductionPercent: 34,
-          },
-          whyItMatters:
-            "Wood and biomass smoke fills closed winter rooms fast. Switching to electric or vented cooking keeps thick soot out of your family's lungs.",
-        }
-      : {
-          id: "swap-cooking",
-          category: "Kitchen Smoke Control",
-          currentHabit: "Frying or making tadka on LPG with the kitchen closed and fan off",
-          sustainableAlternative:
-            "Turn on the exhaust fan, cover pans with a lid, or use a pressure cooker while cooking dinner",
-          directImpactMetrics: {
-            co2SavedKg: 0.9,
-            pm25AvoidedGrams: 3.6,
-            personalExposureReductionPercent: 18,
-          },
-          whyItMatters:
-            "Gas flames and hot oil release fumes and tiny grease droplets. When outside windows are shut, an exhaust fan stops that smoke from spreading to bedrooms.",
-        };
-
-  const commuteSwap =
-    profile.commuteMode === "car"
-      ? {
-          id: "swap-commute",
-          category: "Smarter Trips",
-          currentHabit: "Taking separate short solo car rides under 5 km",
-          sustainableAlternative:
-            "Share a 7:30 AM school carpool or combine all errands into one afternoon trip",
-          directImpactMetrics: {
-            co2SavedKg: 3.2,
-            pm25AvoidedGrams: 4.8,
-            personalExposureReductionPercent: 22,
-          },
-          whyItMatters:
-            "Cold car engines produce the dirtiest exhaust in the first 3 minutes. Combining trips cuts thick street smoke right where kids walk.",
-        }
-      : {
-          id: "swap-commute",
-          category: "Safer Timing",
-          currentHabit: "Running errands or riding along busy roads at 8:00 AM",
-          sustainableAlternative:
-            "Move flexible errands to midday (12:30–16:00) or take enclosed metro transit",
-          directImpactMetrics: {
-            co2SavedKg: 1.6,
-            pm25AvoidedGrams: 2.9,
-            personalExposureReductionPercent: 28,
-          },
-          whyItMatters:
-            "Cold morning air holds traffic smoke right at breathing height. Waiting until afternoon sunshine lifts the haze cuts the smoke you breathe nearly in half.",
-        };
-
-  const energySwap = {
-    id: "swap-dust-energy",
-    category: "Dust-Free Cleaning & Errands",
-    currentHabit: "Sweeping with a dry broom and ordering separate afternoon deliveries",
-    sustainableAlternative:
-      "Do wet mopping instead of dry sweeping, and combine evening groceries into one order",
-    directImpactMetrics: {
-      co2SavedKg: 1.1,
-      pm25AvoidedGrams: 2.4,
-      personalExposureReductionPercent: 14,
-    },
-    whyItMatters:
-      "Dry brooms kick settled smog dust right back into the air you breathe, while combining errands means fewer delivery scooters idling on your street.",
-  };
-
-  return {
-    executiveSummary,
-    timeBlocks: [
-      {
-        id: "early-morning",
-        periodLabel: "Early Morning",
-        timeRange: morningZone
-          ? `${morningZone.startHour} – ${morningZone.endHour}`
-          : "05:30 – 09:00",
-        statusTag: isSevere ? "Keep Windows Sealed" : "Skip Morning Walks",
-        riskLevel: isSevere ? "critical" : isModerateOrWorse ? "high" : "moderate",
-        headline: isSevere
-          ? "Cold morning air traps thick smog low—keep kids and elders indoors"
-          : "Morning rush and cool air make street smoke heavier",
-        actions: [
-          `Skip morning park walks; before the 7:30 AM school run, keep ${sensitiveLabel} indoors until it's time to leave.`,
-          profile.ownsAirPurifier
-            ? "Run your bedroom air purifier on High and keep exterior doors closed."
-            : "Place a rolled damp towel along the bottom gap of your main door and do wet mopping instead of dry sweeping.",
-        ],
-        directImpact: {
-          personalHealth:
-            "Avoids breathing peak morning smog trapped near street level (~30% less morning exposure).",
-          environmental:
-            "Skipping early solo car warm-ups avoids dirty cold-start tailpipe smoke.",
-        },
-      },
-      {
-        id: "midday-commute",
-        periodLabel: "Midday / Commute",
-        timeRange: `${bestWindow.startHour} – ${bestWindow.endHour}`,
-        statusTag: isSevere
-          ? "Short 30-Min Window"
-          : "Best Time to Open Windows",
-        riskLevel: airQuality.pm25 > 180 ? "high" : "moderate",
-        headline: `Afternoon warmth lifts the haze (lowest smog around ${bestWindow.avgPm25} µg/m³)`,
-        actions: [
-          profile.hasCrossVentilation
-            ? `Open opposite windows for 20–30 minutes between ${bestWindow.startHour} and ${bestWindow.endHour} to let fresh air through, then shut them.`
-            : "Run kitchen or bathroom exhaust fans briefly at midday to clear out stuffy indoor air.",
-          commuteAction,
-        ],
-        directImpact: {
-          personalHealth:
-            "Refreshes indoor oxygen when outside haze is at its lowest point of the day.",
-          environmental:
-            "Using natural cross-breeze or shared midday errands cuts energy and vehicle emissions.",
-        },
-      },
-      {
-        id: "evening",
-        periodLabel: "Evening",
-        timeRange: "17:30 – 21:00",
-        statusTag: isModerateOrWorse ? "N95 Mandatory" : "Watch Evening Haze",
-        riskLevel: isSevere ? "critical" : isModerateOrWorse ? "high" : "moderate",
-        headline:
-          "Cool air returns after sunset and traps evening traffic smoke",
-        actions: [
-          "Shut all windows by 5:30 PM before cold night air settles back down.",
-          `While cooking dinner or tadka on ${profile.cookingFuel.toUpperCase()}, switch on the exhaust fan and keep pot lids on.`,
-        ],
-        directImpact: {
-          personalHealth:
-            "Keeps evening traffic smog and dinner cooking fumes from filling bedrooms.",
-          environmental:
-            "Cooking with pot lids cuts fuel use (~15%) and reduces indoor gas/wood smoke.",
-        },
-      },
-      {
-        id: "night",
-        periodLabel: "Night",
-        timeRange: "21:30 – 05:30",
-        statusTag: profile.ownsAirPurifier
-          ? "HEPA Sleep Mode"
-          : "Bedroom Airlock",
-        riskLevel: isSevere ? "critical" : "moderate",
-        headline: `Protect your family's 8-hour sleep (${BUDGET_LABELS[profile.budgetPreference]})`,
-        actions: [
-          profile.ownsAirPurifier
-            ? "Keep bedroom doors closed and run your air purifier all night on Medium or Sleep mode."
-            : "Close bedroom doors, keep ceiling fans on low so settled dust doesn't stir up, and drink plenty of water.",
-          "Keep asthma inhalers by the bedside and check on kids and seniors before turning in.",
-        ],
-        directImpact: {
-          personalHealth:
-            "Protects lungs for 8 straight hours when stagnant cold air holds outside smog highest.",
-          environmental:
-            "Running purifiers in one shared closed bedroom uses less electricity than cooling/filtering a whole home.",
-        },
-      },
-    ],
-    lowEmissionSwaps: [commuteSwap, cookingSwap, energySwap],
-    source: "demo-fallback",
-    generatedAt: new Date().toISOString(),
-  };
-}
-
 /**
  * POST /api/ai/routine
  * Generates a 4-block chronological smog routine and 3 explainable low-emission swaps
  * tailored to the household profile and hourly smog curve.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, { namespace: "ai-routine" });
-  if (!rateLimit.allowed) {
-    return buildRateLimitResponse(rateLimit);
-  }
+  const rateLimit = withRateLimit(request, "ai-routine");
+  if (rateLimit instanceof NextResponse) return rateLimit;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
+  const validatedBody = await validateJsonBody(
+    request,
+    RoutineRequestSchema,
+    "Invalid routine request payload."
+  );
+  if (validatedBody instanceof NextResponse) return validatedBody;
 
-  const parsed = RoutineRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid routine request payload." },
-      { status: 400 }
-    );
-  }
-
-  const input = parsed.data;
+  const input = validatedBody.data;
   try {
     const tier = getAqiTierTheme(input.airQuality.aqi, input.airQuality.pm25);
     const cacheKey = buildAiCacheKey({
@@ -264,21 +39,6 @@ export async function POST(request: Request) {
       aqiTier: tier.severity,
       familyProfile: input.profile,
     });
-
-    const cachedPlan = geminiRoutineCache.get(cacheKey);
-    if (cachedPlan) {
-      return NextResponse.json(cachedPlan, {
-        headers: { "X-Vayuguard-Cache": "HIT" },
-      });
-    }
-
-    const fallback = buildDeterministicFallback(input);
-
-    if (!isGeminiConfigured()) {
-      return NextResponse.json(fallback, {
-        headers: { "X-Vayuguard-Cache": "MISS" },
-      });
-    }
 
     const { profile, airQuality } = input;
     const sensitiveList =
@@ -328,6 +88,14 @@ LIVE AIR QUALITY & WINTER SMOG DYNAMICS:
 REQUIRED JSON SCHEMA:
 {
   "executiveSummary": "2-sentence urgent, empathetic summary in plain English referencing location, AQI/PM2.5, winter cold-air smog trapping, and family risks.",
+  "memberGuidance": [
+    {
+      "id": "member-1",
+      "memberGroup": "Kids Under 10 | Seniors 65+ | Asthma / Respiratory | Pregnant Members | Daily Commuters",
+      "timing": "short timing tag e.g. Indoors until 13:00 or Morning Rush",
+      "rule": "1 crisp plain-English action rule tailored to this household member group"
+    }
+  ],
   "timeBlocks": [
     {
       "id": "early-morning" | "midday-commute" | "evening" | "night",
@@ -358,52 +126,28 @@ REQUIRED JSON SCHEMA:
     }
   ]
 }
-Ensure timeBlocks has all 4 ids in chronological order and lowEmissionSwaps has exactly 3 items.`;
+Ensure memberGuidance includes 1 tailored item for each selected sensitive group (${sensitiveList}) plus Daily Commuters, timeBlocks has all 4 ids in chronological order, and lowEmissionSwaps has exactly 3 items.`;
 
-    const aiResult = await generateWithModelFallback({
-      contents: prompt,
+    const { result, cacheHit } = await generateStructuredAI({
+      cacheKey,
+      prompt,
       systemInstruction,
-      responseMimeType: "application/json",
-      temperature: 0.35,
+      outputSchema: GeminiRoutinePayloadSchema,
+      fallback: buildRoutineFallback(input),
+      cacheStore: geminiRoutineCache,
+      mapResult: (parsed, model): DailyRoutinePlan => ({
+        ...parsed,
+        source: "gemini",
+        model,
+        generatedAt: new Date().toISOString(),
+      }),
     });
 
-    if (!aiResult) {
-      return NextResponse.json(fallback);
-    }
-
-    try {
-      const cleaned = aiResult.text
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const parsedJson: unknown = JSON.parse(cleaned);
-      const validated = GeminiRoutinePayloadSchema.safeParse(parsedJson);
-
-      if (!validated.success) {
-        return NextResponse.json(fallback);
-      }
-
-      const plan: DailyRoutinePlan = {
-        ...validated.data,
-        source: "gemini",
-        model: aiResult.model,
-        generatedAt: new Date().toISOString(),
-      };
-
-      geminiRoutineCache.set(cacheKey, plan);
-      return NextResponse.json(plan, {
-        headers: { "X-Vayuguard-Cache": "MISS" },
-      });
-    } catch (err) {
-      console.error("Failed to parse Gemini routine JSON:", err);
-      return NextResponse.json(fallback);
-    }
+    return jsonResponse(result, {
+      headers: { "X-Vayuguard-Cache": cacheHit ? "HIT" : "MISS" },
+    });
   } catch (error) {
     console.error("Unexpected routine route error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return jsonResponse({ error: "Internal server error" }, { status: 500 });
   }
 }

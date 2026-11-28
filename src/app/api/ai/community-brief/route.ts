@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import type { z } from "zod";
+import { generateStructuredAI } from "@/lib/ai-runner";
+import { jsonResponse, validateJsonBody, withRateLimit } from "@/lib/api-utils";
 import { getAqiTierTheme } from "@/lib/calculations";
-import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
+import { buildCommunityBriefFallback } from "@/lib/fallbacks";
 import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
-import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
 import {
   CommunityBriefRequestSchema,
   GeminiBriefSchema,
@@ -13,91 +13,24 @@ import {
 } from "@/lib/schemas";
 import type { CommunityBriefResponse } from "@/lib/types";
 
-function buildDeterministicBrief(
-  input: z.infer<typeof CommunityBriefRequestSchema>
-): CommunityBriefResponse {
-  const { airQuality, participatingHouseholds, audience, activePledges } =
-    input;
-  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
-  const isSevere = airQuality.pm25 > 120;
-  const co2Tons = ((participatingHouseholds * 4.2 * 7) / 1000).toFixed(1);
-  const carsOffRoad = Math.round(participatingHouseholds * 0.65);
-
-  const pledgeLine =
-    activePledges && activePledges.length > 0
-      ? `Active drives: ${activePledges.slice(0, 3).join(", ")}.`
-      : "Active drives: School-Run Carpool Pods & Zero Waste-Burning Watch.";
-
-  const whatsappNotice = [
-    `*VAYUGUARD NEIGHBORHOOD AIR UPDATE — ${airQuality.locationName.toUpperCase()}*`,
-    `Today's Air: *AQI ${airQuality.aqi} (${tier.label})* | Cold air is holding smoke near the ground today.`,
-    ``,
-    `*1. School Drop-Off & Playtime Rules:*`,
-    isSevere
-      ? `• Please keep kids indoors for recess and sports today; keep asthma inhalers in school bags.`
-      : `• Keep heavy outdoor play short before ${airQuality.bestWindow.startHour}.`,
-    `• ${tier.maskGuidance}`,
-    `• Best time to open classroom or home windows briefly: *${airQuality.bestWindow.startHour}–${airQuality.bestWindow.endHour}*.`,
-    ``,
-    `*2. Morning School-Run & Carpool Tips:*`,
-    `• Share a ride for the 7:30 AM school run and switch off car/scooter engines while waiting at the gate so smoke doesn't build up.`,
-    `• In cars, keep windows up and press the cabin 'recirculate air' button.`,
-    ``,
-    `*3. What We Can Do Together (${participatingHouseholds.toLocaleString()} Homes):*`,
-    `• Zero burning of dry leaves, trash, or bonfires—please alert society guards if you see smoke.`,
-    `• Sprinkle driveways with water and do wet mopping instead of dry sweeping so dust stays down.`,
-    `• ${pledgeLine}`,
-    `• Together, ${participatingHouseholds.toLocaleString()} homes cut *~${co2Tons} tons of CO₂ a week* (like taking *${carsOffRoad.toLocaleString()} cars* off local streets every day).`,
-  ].join("\n");
-
-  return {
-    title: `${audience}: ${airQuality.locationName} Clean-Air Action Notice (AQI ${airQuality.aqi})`,
-    audience,
-    whatsappNotice,
-    source: "demo-fallback",
-    generatedAt: new Date().toISOString(),
-  };
-}
-
 /**
  * POST /api/ai/community-brief
  * Generates a ready-to-share WhatsApp advisory for schools, parents, and RWAs
  * grounded in live AQI, winter smog dynamics, household context, and neighborhood pledges.
  */
 export async function POST(request: Request) {
-  const rateLimit = checkRateLimit(request, {
-    namespace: "ai-community-brief",
-  });
-  if (!rateLimit.allowed) {
-    return buildRateLimitResponse(rateLimit);
-  }
+  const rateLimit = withRateLimit(request, "ai-community-brief");
+  if (rateLimit instanceof NextResponse) return rateLimit;
 
-  let rawBody: unknown;
+  const validatedBody = await validateJsonBody(
+    request,
+    CommunityBriefRequestSchema,
+    "Invalid community brief request payload."
+  );
+  if (validatedBody instanceof NextResponse) return validatedBody;
+
+  const input = validatedBody.data;
   try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = CommunityBriefRequestSchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid community brief request payload." },
-      { status: 400 }
-    );
-  }
-
-  const input = parsed.data;
-  try {
-    const fallback = buildDeterministicBrief(input);
-
-    if (!isGeminiConfigured()) {
-      return NextResponse.json(fallback);
-    }
-
     const {
       airQuality,
       participatingHouseholds,
@@ -165,48 +98,24 @@ REQUIRED JSON:
   "whatsappNotice": "Ready-to-paste multi-line WhatsApp message using *bold* section headers and bullet points (max 1400 chars)"
 }`;
 
-    const aiResult = await generateWithModelFallback({
-      contents: prompt,
+    const { result } = await generateStructuredAI({
+      prompt,
       systemInstruction,
-      responseMimeType: "application/json",
-      temperature: 0.35,
+      outputSchema: GeminiBriefSchema,
+      fallback: buildCommunityBriefFallback(input),
+      mapResult: (parsed, model): CommunityBriefResponse => ({
+        title: parsed.title,
+        audience,
+        whatsappNotice: parsed.whatsappNotice,
+        source: "gemini",
+        model,
+        generatedAt: new Date().toISOString(),
+      }),
     });
 
-    if (!aiResult) {
-      return NextResponse.json(fallback);
-    }
-
-    try {
-      const cleaned = aiResult.text
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      const parsedJson: unknown = JSON.parse(cleaned);
-      const validated = GeminiBriefSchema.safeParse(parsedJson);
-
-      if (!validated.success) {
-        return NextResponse.json(fallback);
-      }
-
-      const responsePayload: CommunityBriefResponse = {
-        title: validated.data.title,
-        audience,
-        whatsappNotice: validated.data.whatsappNotice,
-        source: "gemini",
-        model: aiResult.model,
-        generatedAt: new Date().toISOString(),
-      };
-
-      return NextResponse.json(responsePayload);
-    } catch {
-      return NextResponse.json(fallback);
-    }
+    return jsonResponse(result);
   } catch (error) {
     console.error("Unexpected community-brief route error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return jsonResponse({ error: "Internal server error" }, { status: 500 });
   }
 }

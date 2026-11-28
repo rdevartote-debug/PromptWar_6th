@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, X } from "lucide-react";
 import { ProfileCommuteHomeBudget } from "@/components/profile/ProfileCommuteHomeBudget";
 import { ProfileLocationAndHousehold } from "@/components/profile/ProfileLocationAndHousehold";
-import { useDialogFocusTrap } from "@/lib/use-dialog-focus-trap";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import type { FamilyProfile } from "@/lib/types";
 
 interface FamilyProfileModalProps {
@@ -25,7 +25,7 @@ export function FamilyProfileModal({
   const [syncLiveCity, setSyncLiveCity] = useState(true);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useDialogFocusTrap(isOpen, dialogRef, onClose);
+  useFocusTrap(isOpen, dialogRef, onClose);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

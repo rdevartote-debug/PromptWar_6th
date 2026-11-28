@@ -47,7 +47,7 @@ export function MobileBottomNav({
                   : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4" aria-hidden="true" />
               <span>{tab.mobileLabel}</span>
             </button>
           );
@@ -62,7 +62,7 @@ export function MobileBottomNav({
               : "text-slate-700 hover:bg-slate-100"
           }`}
         >
-          <MessageSquareText className="h-4 w-4" />
+          <MessageSquareText className="h-4 w-4" aria-hidden="true" />
           <span>Copilot</span>
         </button>
       </div>
