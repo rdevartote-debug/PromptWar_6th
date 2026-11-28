@@ -30,6 +30,8 @@ export interface AqiTierTheme {
   rangeLabel: string;
   pm25RangeLabel: string;
   accentHex: string;
+  accentTextHex: string;
+  headerTintRgba: string;
   barClass: string;
   pillBgClass: string;
   pillTextClass: string;
@@ -57,18 +59,20 @@ export interface HourlyAqiPoint {
   windKmh?: number;
 }
 
+export interface LockdownZone {
+  startHour: string;
+  endHour: string;
+  peakPm25: number;
+  reason: string;
+}
+
 export interface VentilationAnalysis {
   bestWindow: {
     startHour: string;
     endHour: string;
     avgPm25: number;
   };
-  lockdownZones: Array<{
-    startHour: string;
-    endHour: string;
-    peakPm25: number;
-    reason: string;
-  }>;
+  lockdownZones: LockdownZone[];
 }
 
 export interface WeatherContext {
@@ -86,12 +90,12 @@ export interface AirQualityScenario {
   locationName: string;
   regionLabel: string;
   coordinates: { lat: number; lon: number };
-  aqi: number; // US AQI or composite primary AQI
+  aqi: number;
   europeanAqi?: number;
   dominantPollutant: "PM2.5" | "PM10" | "NO2" | "O3";
   pollutants: PollutantBreakdown;
   weather: WeatherContext;
-  hourlyTrend: HourlyAqiPoint[]; // 24-hour forecast points
+  hourlyTrend: HourlyAqiPoint[];
   ventilationAnalysis: VentilationAnalysis;
   civicAlert: string;
   schoolAdvisory: string;
@@ -114,11 +118,14 @@ export type CommuteMode =
 
 export type DwellingType = "apartment" | "independent-house";
 export type CookingFuel = "lpg" | "induction" | "biomass";
-export type BudgetPreference = "zero-cost-diy" | "budget-friendly" | "full-tech-hepa";
+export type BudgetPreference =
+  | "zero-cost-diy"
+  | "budget-friendly"
+  | "full-tech-hepa";
 
 export interface FamilyProfile {
   isConfigured: boolean;
-  locationPreset: string; // e.g., "Delhi NCR", "Mumbai", "Custom", etc.
+  locationPreset: string;
   customCity: string;
   totalMembers: number;
   sensitiveGroups: SensitiveGroupId[];
@@ -156,6 +163,10 @@ export interface RoutineTimeBlock {
   riskLevel: RoutineRiskLevel;
   headline: string;
   actions: string[];
+  directImpact?: {
+    personalHealth: string;
+    environmental: string;
+  };
 }
 
 export interface LowEmissionSwap {
@@ -180,6 +191,14 @@ export interface DailyRoutinePlan {
   generatedAt: string;
 }
 
+export interface DailyRoutineImpactSummary {
+  totalCo2SavedKg: number;
+  totalPm25AvoidedGrams: number;
+  totalExposureReducedPercent: number;
+  cleanAirScore: number;
+  committedCount: number;
+}
+
 export type IaqRoom = "Living Room" | "Kitchen" | "Bedroom" | "Entryway";
 export type IaqDifficulty = "Zero-Cost" | "Low-Cost DIY" | "Upgrade";
 
@@ -193,6 +212,7 @@ export interface IaqHack {
   targetPollutant: string;
   indoorReductionPercent: number;
   impactExplanation: string;
+  environmentalBenefit: string;
 }
 
 export interface IaqHacksResponse {
@@ -202,6 +222,20 @@ export interface IaqHacksResponse {
   source: "gemini" | "demo-fallback";
   model?: string;
   generatedAt: string;
+}
+
+export interface IndoorSimulationResult {
+  baselineIndoorPm25: number;
+  baselineIndoorAqi: number;
+  simulatedIndoorPm25: number;
+  simulatedIndoorAqi: number;
+  totalDropPercent: number;
+  gaugeWidthPercent: number;
+}
+
+export interface MythFactItem {
+  myth: string;
+  fact: string;
 }
 
 export type PledgeCategory =
@@ -220,6 +254,8 @@ export interface CommunityPledge {
   participants: number;
   joined: boolean;
   impactTag: string;
+  personalHealthImpact?: string;
+  environmentalImpact?: string;
   isCustom?: boolean;
 }
 
@@ -235,4 +271,19 @@ export interface CommunityBriefResponse {
   source: "gemini" | "demo-fallback";
   model?: string;
   generatedAt: string;
+}
+
+export interface CollectiveImpactChartPoint {
+  tier: string;
+  pm25KgWeek: number;
+  co2TonsWeek: number;
+  isSelected?: boolean;
+}
+
+export interface CollectiveImpactMetrics {
+  households: number;
+  weeklyTailpipePm25Kg: number;
+  weeklyCo2Tons: number;
+  equivalentCarsOffRoad: number;
+  chartSeries: CollectiveImpactChartPoint[];
 }

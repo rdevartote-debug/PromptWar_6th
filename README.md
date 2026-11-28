@@ -1,115 +1,134 @@
-# VayuGuard AI
+# VayuGuard AI — Your Family's Winter Smog Copilot
 
-**Atmospheric Civic-Tech Command Center for Family & Community Winter Smog Navigation**
+**VayuGuard AI** is a GenAI-powered web assistant that helps families and neighborhoods stay safe during severe winter smog and urban air pollution. Instead of just showing a scary Air Quality Index (AQI) number, it turns live pollution data into simple daily routines, budget-friendly indoor air hacks, and low-emission habits—while clearly explaining *how* and *why* every choice protects your health and lowers local pollution.
 
-VayuGuard AI is a GenAI-powered web application that translates raw hyperlocal air quality telemetry into actionable, personalized household protection schedules, room-by-room indoor air interventions, collective neighborhood action simulations, and grounded conversational guidance.
-
----
-
-## 1. Problem Statement
-
-Every winter, severe thermal inversions trap fine particulate matter (`PM2.5`), `NO₂`, and biomass smoke across South Asian and global urban basins—pushing Air Quality Index (AQI) levels past **400+ (Severe+)**. Families, parents, seniors, and Resident Welfare Associations (RWAs) face three urgent gaps:
-
-1. **Static AQI numbers lack timing context:** A single daily AQI score does not tell parents when the diurnal boundary layer temporarily opens (e.g., `13:00–16:00`) for safe airing versus when nocturnal inversion traps peak (`02:00–09:00`).
-2. **One-size-fits-all advisories ignore household realities:** Families without commercial HEPA purifiers, two-wheeler commuters, or households cooking on LPG/biomass need practical, budget-calibrated mitigations—not generic warnings.
-3. **Individual action feels disconnected from collective impact:** Communities lack tools to quantify how neighborhood carpool pods, zero open-waste burning watches, and wet-sprinkling drives scale across 10 to 5,000 homes.
+🔗 **Live Demo:** `[Paste your Vercel URL here]`  
+💻 **Repository:** `[Paste your public GitHub URL here]`
 
 ---
 
-## 2. Key Features
+## 1. Chosen Vertical
 
-- **Hyperlocal AQI Engine & Demo Scenario Switcher**
-  - Live geolocation & city search powered by **Open-Meteo Geocoding + Air Quality + Weather APIs** (`PM2.5`, `PM10`, `NO₂`, `O₃`, `CO`, `SO₂`, US AQI, European AQI, and 24-hour hourly curves).
-  - Instant **Demo Scenario Switcher** (`Live Location`, `Delhi Winter Peak [AQI 448]`, `Lahore/NCR Smog Emergency [AQI 385]`, `Bengaluru Moderate [AQI 112]`) with calibrated offline fallbacks.
-  - Dynamic **5-Tier AQI Accent Bar** (`Good` Emerald, `Moderate` Amber, `Poor` Orange, `Very Poor` Rose, `Severe+` Deep Plum).
-- **Family & Lifestyle Risk Profiler (`localStorage` persisted)**
-  - Captures city, household size, sensitive groups (`Children under 10`, `Seniors 65+`, `Asthma / Respiratory`, `Pregnant members`), daily commute mode, dwelling type, cooking fuel (`LPG`, `Induction`, `Biomass`), air purifier ownership, cross-ventilation access, and budget tier (`Zero-cost DIY`, `Budget-friendly`, `Full Tech/HEPA`).
-- **Dashboard Overview & 24-Hour Thermal Inversion Chart**
-  - Hero AQI Card with US/EU AQI, dominant pollutant, **cigarette-equivalent inhalation burden**, and tailored household alert card.
-  - Interactive Recharts `AreaChart` shading the **Best Ventilation Window** and **Peak Smog Lockdown** zones.
-- **GenAI Daily Routine Planner (`/api/ai/routine`)**
-  - Strict Zod-validated Gemini output generating a 2-sentence executive brief, 4 chronological protection blocks (`Early Morning`, `Midday / Commute`, `Evening`, `Night`), and 3 explainable low-emission swaps with live animated **Daily Impact Tracker** counters (`CO₂ Avoided`, `Exposure Reduced %`, `Clean Air Score`).
-- **Indoor Air Lab & Interactive Simulator (`/api/ai/iaq-hacks`)**
-  - Room-by-room (`Living Room`, `Kitchen`, `Bedroom`, `Entryway`) DIY & HEPA mitigation cards (including Corsi-Rosenthal box instructions when no purifier is owned).
-  - Real-time **Indoor AQI Simulator** starting at `65%` outdoor infiltration baseline and dropping dynamically as hacks are toggled on, paired with a collapsible **Winter Smog Myth vs. Fact** guide.
-- **Community Shield & Brief Generator (`/api/ai/community-brief`)**
-  - **Collective Impact Multiplier** slider (`10–5,000` households) with Recharts `BarChart` visualizing weekly tailpipe `PM2.5` cut, `CO₂` tons saved, and equivalent cars off road.
-  - Persistent **Neighborhood Clean-Air Pledges** (`Join Pledge` counters + `Post Local Pledge` form).
-  - One-click **RWA / School WhatsApp Advisory Generator** with copy-to-clipboard.
-- **Grounded Streaming "Ask VayuGuard" Copilot (`/api/ai/chat`)**
-  - Slide-over drawer streaming concise markdown responses grounded in live AQI, hourly forecasts, and Family Profile, with non-diagnostic medical safety guardrails.
+**Climate Tech, Urban Sustainability & Family Public Health (Winter Smog & Air Pollution Mitigation)**
+
+Every winter, millions of families across major cities face hazardous smog driven by cold weather traps (thermal inversion), vehicle exhaust, construction dust, and biomass burning. Existing weather and AQI apps only report the problem—they rarely tell a parent with an asthmatic child, a daily commuter, or a budget-conscious household what practical steps to take *right now*, or how their daily choices contribute to cleaner air.
+
+VayuGuard AI sits at the intersection of **personal health protection** and **community-led emission reduction**.
 
 ---
 
-## 3. System Architecture
+## 2. Approach & Logic
 
-```text
-┌──────────────────────────────────────────────────────────────────────┐
-│  Next.js 16 App Router UI ("Atmospheric Civic Tech" · Tailwind v4)   │
-│  TopNav + Dynamic AQI Bar │ Dashboard │ Routine │ IAQ Lab │ Shield   │
-│  FamilyProfileModal (localStorage) │ MethodologyModal │ CopilotDrawer│
-└───────────────────────────────┬──────────────────────────────────────┘
-                                │ REST + Streaming Fetch (Zod-validated)
-┌───────────────────────────────▼──────────────────────────────────────┐
-│  Next.js Server Route Handlers (/src/app/api/*)                      │
-│  ├─ GET  /api/aqi               → Open-Meteo Geo, Air Quality & Met  │
-│  ├─ POST /api/ai/routine        → Gemini JSON + Zod + Demo Fallback  │
-│  ├─ POST /api/ai/iaq-hacks      → Gemini JSON + Zod + Demo Fallback  │
-│  ├─ POST /api/ai/community-brief→ Gemini JSON + Zod + Demo Fallback  │
-│  ├─ POST /api/ai/chat           → Streaming Gemini + Demo Fallback   │
-│  └─ POST /api/ai/copilot        → Grounded Triage + Demo Fallback    │
-└───────────────────────────────┬──────────────────────────────────────┘
-                                │ Server-only GEMINI_API_KEY
-┌───────────────────────────────▼──────────────────────────────────────┐
-│  @google/genai (gemini-2.5-flash primary + resilient Flash fallback) │
-└──────────────────────────────────────────────────────────────────────┘
-```
+Most air-quality tools fail everyday people for three reasons: the advice is too generic, the fixes are too expensive (assuming everyone owns high-end air purifiers), and people cannot see the real impact of changing their habits.
+
+VayuGuard AI solves this using a simple three-step logic:
+
+1. **Hyperlocal Grounding (Know What's Outside):**  
+   Air pollution changes hour by hour. Early mornings and late nights trap smog near the ground, while afternoon sun often lifts it temporarily. Our app pulls live hourly pollution forecasts to find safe windows for airing out rooms and dangerous peaks to stay indoors.
+2. **Lifestyle Personalization (Know Who's Inside):**  
+   A retired senior with asthma living near a highway needs very different guidance than a remote worker in a high-rise apartment. By capturing a quick household profile (sensitive age groups, commute type, cooking fuel, purifier availability, and budget), the AI tailors every suggestion to real-life constraints.
+3. **Explainable Action & Impact (Show the "Why"):**  
+   People stick to sustainable habits when they see direct results. Every recommendation—whether switching a commute, wet-mopping instead of dry-sweeping, or batching errands—comes with a plain-English explanation and transparent impact numbers (estimated CO₂ saved, personal smog exposure reduced, and collective neighborhood impact).
 
 ---
 
-## 4. Scientific Impact Methodology
+## 3. How the Solution Works
 
-All calculations are also accessible in-app via the **"How Impact Is Calculated"** modal in the footer:
+VayuGuard AI is organized into five easy-to-use spaces that adapt their colors and urgency automatically based on how bad the air is:
 
-- **Air Quality Breakpoints & Cigarette Equivalence:** Aligned with WHO 2021 (`15 µg/m³` 24h PM2.5 target) and US EPA / CPCB breakpoints; 24-hour cigarette equivalence uses the Berkeley Earth heuristic (`~22 µg/m³ PM2.5 ≈ 1 cigarette/day`).
-- **Vehicle & Household Emission Factors:** Collective simulator projections use urban passenger vehicle factors (`~140–180 g CO₂/km`, ~`4.2 kg CO₂/day` or `29.4 kg/week` avoided per household cutting solo short-trip & cold-start loops) and ~`5.2 g/day` tailpipe `PM2.5` avoided per household.
-- **Indoor PM2.5 Infiltration & Compound Decay:** Unfiltered winter apartments start at a `65%` outdoor-to-indoor `PM2.5` infiltration ratio; applied room hacks combine multiplicatively (`Indoor_PM2.5 = Baseline × Π(1 − rᵢ)`) for realistic diminishing-returns attenuation.
+### A. Live Dashboard & Safe-Window Tracker
+* Fetches real-time air quality data (`PM2.5`, `PM10`, `NO₂`, `O₃`) for your city using the Open-Meteo Air Quality API.
+* Translates confusing pollution numbers into everyday terms (like the approximate cigarette-equivalent exposure for the day).
+* Displays a **24-hour smog curve** highlighting the safest time to open windows and the worst hours to keep doors sealed.
+* Includes a **Demo Scenario Switcher** so anyone can test how the app adapts from *Moderate Air (AQI 112)* to a *Severe Winter Smog Emergency (AQI 448)* in one click.
+
+### B. Family & Lifestyle Profiler
+* A quick 30-second setup (saved directly in your browser—no login wall) that records household members, sensitive groups (kids, seniors, asthma), commute method, cooking fuel, and budget tier (*Zero-Cost DIY*, *Budget-Friendly*, or *Full Tech*).
+
+### C. GenAI Low-Emission Daily Routine
+* Powered by **Google Gemini (`gemini-2.5-flash`)**, this module creates a personalized 4-part daily plan (*Early Morning, Midday/Commute, Evening, Night*).
+* Suggests 3 practical **Low-Emission Swaps** for the day (such as shifting a short car trip to public transit or induction/lid-on cooking).
+* Checking off swaps updates a live **Daily Impact Tracker** showing CO₂ avoided and personal exposure reduced.
+
+### D. Indoor Air Quality (IAQ) Lab & Simulator
+* Generates room-by-room hacks (*Living Room, Kitchen, Bedroom, Entryway*) matched to the household's budget—including zero-cost fixes like wet-mopping, towel draft-stoppers, and DIY box-fan filters.
+* Features an interactive **Indoor AQI Simulator**: toggle on the hacks you apply at home and watch your estimated indoor pollution drop in real time.
+* Includes a **Myth vs. Fact** guide debunking common misconceptions (like relying on a few houseplants or cloth masks during severe smog).
+
+### E. Community Smog Shield & AI Copilot
+* **Collective Impact Multiplier:** A slider showing what happens when 10 to 5,000 families in a neighborhood adopt the same low-emission swaps together.
+* **Local Pledges & RWA Advisory Generator:** Join neighborhood clean-air drives or generate a ready-to-share WhatsApp notice for housing societies and schools in one click.
+* **Ask VayuGuard Copilot:** A slide-over AI chat that already knows your city's live AQI and family profile, ready to answer practical questions like *"Is it safe for my kids to play outside at 4 PM?"*
+
+### Simple Technical Overview
+
+| Part of the App | Tool Used | What It Does |
+| :--- | :--- | :--- |
+| **Frontend & Backend** | Next.js (App Router) + TypeScript + Tailwind CSS | Runs the user interface and secure server APIs in one place. |
+| **GenAI Brain** | Google Gemini API (`gemini-2.5-flash`) + Zod | Generates structured daily plans, indoor hacks, community briefs, and live chat safely. |
+| **Live Pollution Data** | Open-Meteo Air Quality & Geocoding APIs | Provides free, real-time global AQI and 24-hour hourly forecasts. |
+| **Charts & Visuals** | Recharts + Lucide Icons + Framer Motion | Draws interactive 24-hour smog curves and community impact graphs. |
+| **Storage** | Browser `localStorage` | Remembers family profiles and pledges instantly without requiring account signup. |
 
 ---
 
-## 5. Local Setup & Environment Variables
+## 4. Assumptions Made
 
-### Prerequisites
-- Node.js `20+` (verified on Node `v24.14.0`) and `npm`
+To keep the impact numbers transparent, educational, and realistic without requiring expensive hardware sensors, VayuGuard AI makes the following clearly stated assumptions:
 
-### Installation
+1. **Indoor Pollution Baseline (~65% Infiltration):**  
+   When a user does not have an indoor air quality monitor, we estimate baseline indoor `PM2.5` at roughly 65% of outdoor `PM2.5` (a typical average for urban homes with standard window/door sealing). Toggling indoor hacks applies documented percentage reductions to estimate improvement.
+2. **Cigarette-Equivalent Metric:**  
+   Follows the widely cited Berkeley Earth rule of thumb where breathing `~22 µg/m³` of `PM2.5` over 24 hours is roughly comparable in health burden to smoking one cigarette. This is used strictly as an intuitive awareness aid.
+3. **Emission Savings Calculations:**  
+   Daily CO₂ and tailpipe `PM2.5` savings are calculated using standard average emission factors (for example, ~0.18–0.21 kg CO₂ per km for an average passenger car) combined with typical urban trip distances. Actual savings vary by exact vehicle model, fuel quality, and traffic conditions.
+4. **City-Level vs. Street-Level Air Data:**  
+   Open-Meteo provides modeled regional and city-grid air quality readings. Hyperlocal hotspots (such as standing directly next to an idling truck or active construction site) may have higher pollution than the city average.
+5. **Advisory, Not Medical Diagnosis:**  
+   VayuGuard AI provides preventive lifestyle and environmental guidance based on general air-quality health guidelines (WHO/CPCB). It is not a medical device and never replaces advice from a qualified doctor during respiratory emergencies.
+6. **Frictionless Demo & Resilience:**  
+   User profiles and local pledges are stored locally in the browser so judges and new families can start immediately with zero sign-up barriers. If the Gemini API hits a rate limit or runs without a key during testing, structured fallback routines keep the experience functional.
+
+---
+
+## 5. Challenge Requirement Traceability Matrix
+
+| Challenge Requirement | VayuGuard AI Feature | Source Files in Repository |
+| :--- | :--- | :--- |
+| **Help BOTH families AND communities navigate severe winter smog & urban air pollution** | Tailored Household Alert Engine + Family Profiler (`Children <10`, `Seniors 65+`, `Asthma`, `Pregnant`) + Community Shield Hub with RWA/School Pledges & WhatsApp Advisory Generator | `src/components/FamilyProfileModal.tsx`, `src/lib/profile.ts`, `src/components/CommunityShieldView.tsx`, `src/lib/community.ts`, `src/app/api/ai/community-brief/route.ts` |
+| **Suggest low-emission daily routines** | GenAI 4-Block Chronological Schedule (*Early Morning, Midday/Commute, Evening, Night*) + 3 Daily Low-Emission Swaps + Live Impact Tracker | `src/components/DailyRoutineView.tsx`, `src/app/api/ai/routine/route.ts`, `src/lib/aqi.ts` |
+| **Suggest indoor air quality (IAQ) hacks** | Room-by-Room IAQ Lab (*Living Room, Kitchen, Bedroom, Entryway*) with Zero-Cost, DIY Corsi-Rosenthal & HEPA steps + Real-Time Indoor AQI Simulator + Myth vs. Fact Guide | `src/components/IndoorAirLabView.tsx`, `src/app/api/ai/iaq-hacks/route.ts` |
+| **Suggest sustainable alternatives tailored to location & lifestyle** | Live Open-Meteo Geocoding/AQI + Demo Scenario Switcher + Prompts grounded in location, winter thermal inversion/cold-air dynamics, cooking fuel, commute mode & budget tier + Streaming "Ask VayuGuard" Copilot | `src/app/api/aqi/route.ts`, `src/lib/presets.ts`, `src/app/api/ai/chat/route.ts`, `src/app/api/ai/copilot/route.ts`, `src/components/CopilotDrawer.tsx`, `src/lib/gemini.ts` |
+| **Clearly explain the direct impact of user choices** | Visible **Direct Impact** badges & breakdowns (both Personal Health exposure reduced & Environmental emissions avoided) on every Routine Swap, IAQ Hack, and Community Pledge + Collective Multiplier Bar Chart + *"How Impact Is Calculated"* Methodology Modal | `src/components/ViewsOverview.tsx`, `src/components/DailyRoutineView.tsx`, `src/components/IndoorAirLabView.tsx`, `src/components/CommunityShieldView.tsx`, `src/components/MethodologyModal.tsx` |
+
+---
+
+## 6. Run Locally
 
 ```bash
-# 1. Install dependencies
+# 1. Clone the repository
+git clone [your-repo-url]
+cd vayuguard-ai
+
+# 2. Install dependencies
 npm install
 
-# 2. Configure environment variables
+# 3. Add your Gemini API key
 cp .env.local.example .env.local
+# Edit .env.local and set GEMINI_API_KEY=your_google_ai_studio_key
+
+# 4. Start the development server
+npm run dev
 ```
 
-Edit `.env.local` and set your server-side Google Gemini API key:
+Open `http://localhost:3000` in your browser to explore VayuGuard AI.
 
-```env
-GEMINI_API_KEY=your_key_here
-```
-
-> **Security & Offline Resilience:** `GEMINI_API_KEY` is read strictly inside server-side route handlers via `src/lib/gemini.ts` and is never exposed to client bundles. `.env.local` is ignored by `.gitignore`. If `GEMINI_API_KEY` is omitted or rate-limited, all `/api/ai/*` routes seamlessly return calibrated **Demo Mode** fallbacks.
-
-### Run & Verify
+### Testing & Verification Scripts
 
 ```bash
-# Development server
-npm run dev
+# Run unit, API route, and component tests once
+npm test
 
-# Production verification
-npm run lint
-npm run build
-npm run start
+# Run full verification suite (typecheck, lint, Vitest tests, and production build)
+npm run verify
 ```
-
-Open [http://localhost:3000](http://localhost:3000) to explore VayuGuard AI.

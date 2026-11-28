@@ -1,4 +1,7 @@
-import { analyzeVentilationAndLockdown, calculateAqiFromPm25 } from "./aqi";
+import {
+  analyzeVentilationAndLockdown,
+  calculateAqiFromPm25,
+} from "./calculations";
 import type { AirQualityScenario, HourlyAqiPoint, ScenarioId } from "./types";
 
 function build24HourCurve(
@@ -82,10 +85,10 @@ export const SCENARIO_PRESETS: Record<
     hourlyTrend: DELHI_HOURLY,
     ventilationAnalysis: analyzeVentilationAndLockdown(DELHI_HOURLY),
     civicAlert:
-      "Shallow nocturnal thermal inversion trapping biomass & vehicular PM2.5 below 180 m.",
+      "Cold winter air is holding traffic exhaust and smoke close to street level.",
     schoolAdvisory:
-      "All outdoor school assemblies & sports suspended; indoor HEPA classrooms advised.",
-    updatedAtLabel: "Simulated Winter Inversion Telemetry",
+      "Move school sports and morning assembly indoors; run classroom air filters if available.",
+    updatedAtLabel: "Simulated Winter Smog Feed",
     source: "demo-preset",
   },
   "lahore-ncr-emergency": {
@@ -116,10 +119,10 @@ export const SCENARIO_PRESETS: Record<
     hourlyTrend: LAHORE_HOURLY,
     ventilationAnalysis: analyzeVentilationAndLockdown(LAHORE_HOURLY),
     civicAlert:
-      "Dense regional smoke plume combined with high relative humidity forming persistent smog.",
+      "Thick smoke and damp winter air are creating heavy smog near the ground.",
     schoolAdvisory:
-      "Shift sensitive students indoors; enforce fitted N95 masks during morning drop-off.",
-    updatedAtLabel: "Simulated Smog Emergency Telemetry",
+      "Keep kids indoors for recess and wear snug N95 masks on the morning school run.",
+    updatedAtLabel: "Simulated Smog Emergency Feed",
     source: "demo-preset",
   },
   "bengaluru-moderate": {
@@ -150,10 +153,10 @@ export const SCENARIO_PRESETS: Record<
     hourlyTrend: BENGALURU_HOURLY,
     ventilationAnalysis: analyzeVentilationAndLockdown(BENGALURU_HOURLY),
     civicAlert:
-      "Morning & evening peak-traffic NO2 and road-dust PM10 elevation with steady afternoon breeze.",
+      "Rush-hour traffic exhaust and road dust push up morning haze, while afternoon breezes help clear the air.",
     schoolAdvisory:
-      "Normal school schedules; asthmatic children advised to carry rescue inhalers outdoors.",
-    updatedAtLabel: "Simulated Urban Baseline Telemetry",
+      "Regular school hours are fine; kids with asthma should keep inhalers nearby during outdoor play.",
+    updatedAtLabel: "Simulated Urban Baseline Feed",
     source: "demo-preset",
   },
 };
@@ -163,7 +166,7 @@ export const LIVE_FALLBACK_SCENARIO: AirQualityScenario = {
   shortLabel: "Live Location",
   dropdownLabel: "Live Location",
   locationName: "Live Sensor Feed (New Delhi Reference)",
-  regionLabel: "Live Atmospheric Telemetry",
+  regionLabel: "Live Local Air Feed",
   coordinates: { lat: 28.6139, lon: 77.209 },
   aqi: 186,
   europeanAqi: 108,
@@ -186,13 +189,16 @@ export const LIVE_FALLBACK_SCENARIO: AirQualityScenario = {
   hourlyTrend: LIVE_FALLBACK_HOURLY,
   ventilationAnalysis: analyzeVentilationAndLockdown(LIVE_FALLBACK_HOURLY),
   civicAlert:
-    "Live urban telemetry active. Switch scenarios anytime to stress-test family & indoor protocols.",
+    "Live local air readings are active. Switch scenarios anytime to test how your home plan adapts.",
   schoolAdvisory:
-    "Prefer indoor recess for sensitive groups during peak morning commute hours.",
-  updatedAtLabel: "Calibrated Live Fallback",
+    "Keep outdoor play short during the morning rush; afternoon is safer.",
+  updatedAtLabel: "Backup Local Readings",
   source: "live-fallback",
 };
 
+/**
+ * Static city coordinates and offline PM2.5 baselines for quick-pick cities.
+ */
 export const CITY_FALLBACK_COORDS: Record<
   string,
   { name: string; region: string; lat: number; lon: number; fallbackPm25: number }

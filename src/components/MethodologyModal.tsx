@@ -1,7 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpenCheck, Calculator, ShieldAlert, Wind, X } from "lucide-react";
+import { useDialogFocusTrap } from "@/lib/use-dialog-focus-trap";
 
 interface MethodologyModalProps {
   isOpen: boolean;
@@ -9,6 +11,10 @@ interface MethodologyModalProps {
 }
 
 export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(isOpen, dialogRef, onClose);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -17,11 +23,14 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            aria-hidden="true"
             onClick={onClose}
             className="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px]"
           />
 
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.97, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
@@ -29,7 +38,7 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="methodology-title"
-            className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl focus:outline-none"
           >
             <div className="flex items-start justify-between border-b border-slate-200 bg-slate-50/70 px-6 py-4">
               <div className="flex items-center gap-2.5">
@@ -65,7 +74,11 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
                   <span>1. AQI Breakpoints &amp; Cigarette Equivalence</span>
                 </div>
                 <p>
-                  Live air quality is queried from Open-Meteo (PM2.5, PM10, NO₂, O₃, CO, SO₂, US AQI, European AQI). PM2.5 risk tiers align with WHO 2021 guidelines (15 µg/m³ 24h target) and CPCB / US EPA breakpoints. Cigarette equivalence uses the Berkeley Earth rule-of-thumb (~22 µg/m³ PM2.5 over 24 hours ≈ 1 cigarette/day).
+                  Live air quality is queried from Open-Meteo (PM2.5, PM10, NO₂, O₃, CO, SO₂, US AQI, European AQI). Risk tiers align with WHO 2021 guidelines (15 µg/m³ 24h target) and India CPCB / US EPA PM2.5 bands (Good ≤30, Moderate 31–60, Poor 61–120, Very Poor 121–250, Severe+ &gt;250 µg/m³). Cigarette equivalence uses the Berkeley Earth rule:{" "}
+                  <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px]">
+                    Cigarettes/day = 24h PM2.5 ÷ 22
+                  </code>
+                  .
                 </p>
               </div>
 
@@ -75,7 +88,11 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
                   <span>2. Household &amp; Neighborhood Emission Factors</span>
                 </div>
                 <p>
-                  Collective simulator estimates use standard urban passenger vehicle emission factors (~140–180 g CO₂/km, ~4.2 kg CO₂/day or 29.4 kg/week per household replacing congested short solo trips and cold-start loops) and ~5.2 g/day tailpipe PM2.5 avoided per participating household through school carpooling, errand batching, and zero-idling.
+                  Collective simulator projections use average passenger car tailpipe factors (~140–180 g CO₂/km, or{" "}
+                  <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px]">
+                    CO₂ Saved = km avoided × 0.16 kg/km
+                  </code>
+                  ) yielding ~4.2 kg CO₂/day (29.4 kg/week) and ~5.2 g/day tailpipe PM2.5 avoided per participating household replacing solo short-trip and cold-start loops via carpooling, errand batching, and zero-idling.
                 </p>
               </div>
 
@@ -85,11 +102,11 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
                   <span>3. Indoor PM2.5 Infiltration &amp; Compound Reduction</span>
                 </div>
                 <p>
-                  Unfiltered urban apartments start at a 65% outdoor-to-indoor PM2.5 infiltration ratio (typical winter closed-window crack leakage). Applied Indoor Air Lab measures combine multiplicatively —{" "}
+                  Unfiltered urban apartments start at a 65% outdoor-to-indoor PM2.5 infiltration baseline (typical closed-window crack leakage in winter). Applied Indoor Air Lab steps combine multiplicatively —{" "}
                   <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px]">
-                    Indoor_PM2.5 = Baseline × Π(1 − rᵢ)
+                    Indoor_PM2.5 = (Outdoor_PM2.5 × 0.65) × Π(1 − rᵢ)
                   </code>{" "}
-                  — so sealing drafts, wet-mopping, exhaust venting, and HEPA / Corsi-Rosenthal filtration produce realistic diminishing-returns curves rather than exceeding 100%.
+                  — so draft-sealing, wet-mopping, kitchen exhaust, and HEPA / Corsi-Rosenthal filtration follow realistic diminishing-returns attenuation without exceeding 100%.
                 </p>
               </div>
 

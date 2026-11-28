@@ -1,24 +1,54 @@
+import "server-only";
+
 import { GoogleGenAI } from "@google/genai";
 import type { GenerateContentResponse } from "@google/genai";
+import {
+  GEMINI_MODEL_CANDIDATES,
+  GEMINI_PER_MODEL_TIMEOUT_MS,
+  GEMINI_PRIMARY_MODEL,
+} from "./constants";
 
-export const GEMINI_MODEL = "gemini-2.5-flash";
-export const GEMINI_MODEL_CANDIDATES = [
-  GEMINI_MODEL,
-  "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-] as const;
+export const GEMINI_MODEL = GEMINI_PRIMARY_MODEL;
 
-const PER_MODEL_TIMEOUT_MS = 12000;
 const permanentlyUnavailableModels = new Set<string>();
 let preferredWorkingModel: string | null = null;
 
+function getHttpStatusCode(error: unknown): number | undefined {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+  ) {
+    return error.status;
+  }
+  return undefined;
+}
+
+function getOrderedCandidates(): string[] {
+  const base = GEMINI_MODEL_CANDIDATES.filter(
+    (m) => !permanentlyUnavailableModels.has(m)
+  );
+  if (preferredWorkingModel && base.some((m) => m === preferredWorkingModel)) {
+    return [
+      preferredWorkingModel,
+      ...base.filter((m) => m !== preferredWorkingModel),
+    ];
+  }
+  return [...base];
+}
+
+/**
+ * Returns true if a non-placeholder GEMINI_API_KEY is configured in the server environment.
+ */
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY?.trim();
   return Boolean(key && key !== "your_key_here");
 }
 
+/**
+ * Instantiates a server-only GoogleGenAI client. Throws if invoked in a browser bundle.
+ */
 export function getGeminiClient(): GoogleGenAI | null {
   if (typeof window !== "undefined") {
     throw new Error("getGeminiClient must only be called on the server.");
@@ -30,24 +60,10 @@ export function getGeminiClient(): GoogleGenAI | null {
   return new GoogleGenAI({ apiKey });
 }
 
-function getOrderedCandidates(): string[] {
-  const base = GEMINI_MODEL_CANDIDATES.filter(
-    (m) => !permanentlyUnavailableModels.has(m)
-  );
-  if (
-    preferredWorkingModel &&
-    base.includes(
-      preferredWorkingModel as (typeof GEMINI_MODEL_CANDIDATES)[number]
-    )
-  ) {
-    return [
-      preferredWorkingModel,
-      ...base.filter((m) => m !== preferredWorkingModel),
-    ];
-  }
-  return [...base];
-}
-
+/**
+ * Generates text or structured JSON via Gemini with per-model timeouts and automatic
+ * fallback across candidate Flash models when a model returns 404/503/timeout.
+ */
 export async function generateWithModelFallback(options: {
   contents: string;
   systemInstruction: string;
@@ -79,7 +95,7 @@ export async function generateWithModelFallback(options: {
         new Promise<never>((_, reject) =>
           setTimeout(
             () => reject(new Error(`Model ${model} timed out`)),
-            PER_MODEL_TIMEOUT_MS
+            GEMINI_PER_MODEL_TIMEOUT_MS
           )
         ),
       ]);
@@ -91,8 +107,7 @@ export async function generateWithModelFallback(options: {
       }
     } catch (error) {
       lastError = error;
-      const errObj = error as { status?: number };
-      if (errObj?.status === 404) {
+      if (getHttpStatusCode(error) === 404) {
         permanentlyUnavailableModels.add(model);
       }
     }
@@ -102,6 +117,10 @@ export async function generateWithModelFallback(options: {
   return null;
 }
 
+/**
+ * Opens a streaming Gemini generation response with per-model timeouts and
+ * automatic candidate model fallback.
+ */
 export async function generateStreamWithModelFallback(options: {
   contents:
     | string
@@ -135,7 +154,7 @@ export async function generateStreamWithModelFallback(options: {
         new Promise<never>((_, reject) =>
           setTimeout(
             () => reject(new Error(`Stream ${model} timed out`)),
-            PER_MODEL_TIMEOUT_MS
+            GEMINI_PER_MODEL_TIMEOUT_MS
           )
         ),
       ]);
@@ -145,7 +164,7 @@ export async function generateStreamWithModelFallback(options: {
         new Promise<never>((_, reject) =>
           setTimeout(
             () => reject(new Error(`First chunk ${model} timed out`)),
-            PER_MODEL_TIMEOUT_MS
+            GEMINI_PER_MODEL_TIMEOUT_MS
           )
         ),
       ]);
@@ -158,8 +177,7 @@ export async function generateStreamWithModelFallback(options: {
       };
     } catch (error) {
       lastError = error;
-      const errObj = error as { status?: number };
-      if (errObj?.status === 404) {
+      if (getHttpStatusCode(error) === 404) {
         permanentlyUnavailableModels.add(model);
       }
     }

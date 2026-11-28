@@ -71,13 +71,15 @@ export function FormattedMarkdown({ content }: { content: string }) {
         }
 
         const numberedMatch = line.match(/^(\d+)\.\s+(.+)$/);
-        if (numberedMatch) {
+        const itemNum = numberedMatch?.[1];
+        const itemText = numberedMatch?.[2];
+        if (itemNum && itemText) {
           return (
             <div key={`ol-${idx}`} className="flex items-start gap-2 pl-1">
               <span className="font-mono text-[11px] font-semibold text-slate-500 shrink-0">
-                {numberedMatch[1]}.
+                {itemNum}.
               </span>
-              <span>{renderInlineFormatting(numberedMatch[2])}</span>
+              <span>{renderInlineFormatting(itemText)}</span>
             </div>
           );
         }

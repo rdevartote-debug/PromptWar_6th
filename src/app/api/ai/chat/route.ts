@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { getAqiTierTheme, getCigaretteEquivalent } from "@/lib/aqi";
+import type { z } from "zod";
+import { getAqiTierTheme, getCigaretteEquivalent } from "@/lib/calculations";
 import {
   generateStreamWithModelFallback,
   isGeminiConfigured,
@@ -9,68 +9,13 @@ import {
   COMMUTE_MODE_LABELS,
   SENSITIVE_GROUP_OPTIONS,
 } from "@/lib/profile";
-
-const ChatRequestSchema = z.object({
-  messages: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().min(1).max(2000),
-      })
-    )
-    .min(1)
-    .max(20),
-  airQuality: z.object({
-    locationName: z.string(),
-    aqi: z.number(),
-    pm25: z.number(),
-    pm10: z.number(),
-    windKmh: z.number(),
-    inversionRisk: z.string(),
-    bestWindow: z.object({
-      startHour: z.string(),
-      endHour: z.string(),
-      avgPm25: z.number(),
-    }),
-    lockdownZones: z.array(
-      z.object({
-        startHour: z.string(),
-        endHour: z.string(),
-        peakPm25: z.number(),
-        reason: z.string(),
-      })
-    ),
-    hourlySample: z
-      .array(
-        z.object({
-          hour: z.string(),
-          pm25: z.number(),
-          aqi: z.number(),
-        })
-      )
-      .optional(),
-  }),
-  profile: z.object({
-    totalMembers: z.number().int().min(1).max(20),
-    sensitiveGroups: z.array(z.string()),
-    commuteMode: z.enum([
-      "car",
-      "two-wheeler",
-      "public-transit",
-      "walk-cycle",
-      "work-from-home",
-    ]),
-    dwellingType: z.enum(["apartment", "independent-house"]),
-    cookingFuel: z.enum(["lpg", "induction", "biomass"]),
-    ownsAirPurifier: z.boolean(),
-    hasCrossVentilation: z.boolean(),
-    budgetPreference: z.enum([
-      "zero-cost-diy",
-      "budget-friendly",
-      "full-tech-hepa",
-    ]),
-  }),
-});
+import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
+import {
+  ChatRequestSchema,
+  PROMPT_INJECTION_GUARD,
+  sanitizePromptText,
+  wrapUntrustedData,
+} from "@/lib/schemas";
 
 function buildFallbackChatText(
   input: z.infer<typeof ChatRequestSchema>
@@ -88,30 +33,30 @@ function buildFallbackChatText(
     lastQuestion.includes("indoor")
   ) {
     return [
-      `### Tonight's Indoor Air Action (${airQuality.locationName})`,
-      `- **Current outdoor PM2.5:** ${airQuality.pm25} µg/m³ (**${tier.label}**, ~${cigs} cigarettes/day equivalent).`,
+      `### How to Keep Smog Out Tonight (${airQuality.locationName})`,
+      `- **Outside air right now:** AQI ${airQuality.aqi} (**${tier.label}** — like breathing ~${cigs} cigarettes today).`,
       profile.ownsAirPurifier
-        ? `- **Your purifier:** Place it 30 cm off the wall in the main sleeping room, vacuum the mesh pre-filter, and keep doors shut on High/Auto.`
-        : `- **DIY Corsi-Rosenthal filter:** Tape a square box fan (blowing up) onto 4 MERV-13 or replacement HEPA panels sealed with duct tape — it forces closed-room air repeatedly through filter media to drop PM2.5 by ~40–50%.`,
-      `- **Why this works:** Sealing door/window gaps with damp rolled towels prevents nocturnal inversion smog from seeping in while filtration captures suspended ultrafine soot.`,
+        ? `- **Run your purifier smartly:** Put it 1 foot away from the wall in the bedroom, shut the door tight, and run it on High or Auto.`
+        : `- **Seal gaps & build a DIY filter:** Place a rolled damp towel along the bottom gap of your main door, do wet mopping instead of dry sweeping, and tape 4 MERV-13/HEPA filter panels to a box fan to clean bedroom air.`,
+      `- **Why this helps:** Cold night air traps smoke low outside, so sealing cracks and catching dust indoors keeps your sleeping room much safer.`,
     ].join("\n");
   }
 
   if (lastQuestion.includes("sunset") || lastQuestion.includes("worse")) {
     return [
-      `### Why Smog Spikes After Sunset in ${airQuality.locationName}`,
-      `- **Nocturnal thermal inversion:** After sunset, the ground cools rapidly and chills the lowest 100–200 meters of air beneath warmer air aloft, acting like an invisible lid.`,
-      `- **Low wind (${airQuality.windKmh} km/h):** With **${airQuality.inversionRisk}** inversion risk, evening rush-hour exhaust, cooking smoke, and road dust cannot disperse upward.`,
-      `- **Best action:** Seal exterior windows before 17:30 and save brief airing for **${bestWindow.startHour}–${bestWindow.endHour}** when solar heating breaks the inversion.`,
+      `### Why Smog Gets Worse Right After Sunset`,
+      `- **Cold air acts like a lid:** Once the sun goes down, the ground cools fast and chills the air near street level, trapping traffic and cooking smoke close to where we breathe.`,
+      `- **Light winds (${airQuality.windKmh} km/h):** With calm evening wind, smoke from cars, scooters, and stoves lingers instead of blowing away.`,
+      `- **What to do:** Shut all windows by 5:30 PM, and save opening windows for **${bestWindow.startHour}–${bestWindow.endHour}** when afternoon sun warms the air and clears haze.`,
     ].join("\n");
   }
 
   return [
-    `### Grounded Guidance for ${airQuality.locationName} (AQI ${airQuality.aqi} · ${tier.label})`,
-    `- **Safety first:** Outdoor PM2.5 is **${airQuality.pm25} µg/m³** (~${cigs} cigarettes/day equivalent). ${tier.maskGuidance}`,
-    `- **Best outdoor/ventilation window:** **${bestWindow.startHour}–${bestWindow.endHour}** (lowest forecasted PM2.5 ~${bestWindow.avgPm25} µg/m³) when daytime mixing peaks.`,
-    `- **Why it matters for your household:** With **${COMMUTE_MODE_LABELS[profile.commuteMode]}** commute and **${profile.ownsAirPurifier ? "HEPA filtration" : BUDGET_LABELS[profile.budgetPreference]}**, minimizing exposure during peak inversion protects sensitive lungs.`,
-    `- **Medical note:** VayuGuard provides environmental guidance, not medical diagnosis. If anyone experiences wheezing, chest tightness, or persistent shortness of breath, please consult a licensed doctor promptly.`,
+    `### Today's Simple Guide for ${airQuality.locationName} (AQI ${airQuality.aqi} · ${tier.label})`,
+    `- **What to do right now:** ${tier.maskGuidance}`,
+    `- **Best time to open windows:** **${bestWindow.startHour}–${bestWindow.endHour}** when daytime warmth helps clear out smog (lowest around ${bestWindow.avgPm25} µg/m³).`,
+    `- **For your household:** On your **${COMMUTE_MODE_LABELS[profile.commuteMode]}** trips, keep exposure short; at home, do wet mopping instead of dry sweeping so dust doesn't fly back into the air.`,
+    `- **Medical note:** VayuGuard shares air-safety tips, not medical diagnoses. If anyone has wheezing, chest tightness, or trouble breathing, please see a doctor right away.`,
   ].join("\n");
 }
 
@@ -142,18 +87,28 @@ function streamTextAsResponse(
   });
 }
 
+/**
+ * POST /api/ai/chat
+ * Streams plain-English respiratory & smog guidance grounded in the active city's
+ * AQI, 24-hour forecast windows, and household FamilyProfile.
+ */
 export async function POST(request: Request) {
+  const rateLimit = checkRateLimit(request, { namespace: "ai-chat" });
+  if (!rateLimit.allowed) {
+    return buildRateLimitResponse(rateLimit);
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON request body." }, { status: 400 });
   }
 
   const parsed = ChatRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     return Response.json(
-      { error: "Invalid chat payload", issues: parsed.error.issues },
+      { error: "Invalid chat request payload." },
       { status: 400 }
     );
   }
@@ -170,7 +125,10 @@ export async function POST(request: Request) {
     const hourlyCompact =
       airQuality.hourlySample
         ?.filter((_, idx) => idx % 3 === 0)
-        .map((pt) => `${pt.hour}:${pt.pm25}µg/m³`)
+        .map(
+          (pt) =>
+            `${sanitizePromptText(pt.hour, 20)}:${pt.pm25}µg/m³`
+        )
         .join(", ") ?? "24h profile active";
 
     if (!isGeminiConfigured()) {
@@ -180,25 +138,45 @@ export async function POST(request: Request) {
       );
     }
 
+    const safeCityTag = wrapUntrustedData(
+      "untrusted_city",
+      airQuality.locationName,
+      100
+    );
+    const safeZonesSummary = airQuality.lockdownZones
+      .map(
+        (z) =>
+          `${sanitizePromptText(z.startHour, 20)}-${sanitizePromptText(z.endHour, 20)} (peak ${z.peakPm25}, ${sanitizePromptText(z.reason, 160)})`
+      )
+      .join("; ");
+
     const systemInstruction = [
-      "You are 'Ask VayuGuard', a calm, grounded civic air-quality and family protection copilot.",
-      "RULES:",
-      "1. Answer concisely using clean markdown (short bullets and **bold** action windows).",
-      "2. Prioritize respiratory & cardiovascular health safety above convenience.",
-      "3. Always explain the scientific 'why' behind your recommendation (e.g., thermal inversion, PM2.5 size penetration, cold-start emissions, indoor NO₂ accumulation).",
-      "4. NEVER provide a medical diagnosis or prescribe medication. If the user describes acute symptoms (wheezing, shortness of breath, chest pain, severe asthma flare), immediately advise consulting a doctor or seeking medical care.",
+      "You are 'Ask VayuGuard', a warm, practical neighborly air-safety guide for everyday city families.",
+      PROMPT_INJECTION_GUARD,
+      "TONE & CLARITY RULES:",
+      "1. Write in plain, everyday language (8th-grade reading level) using clean markdown bullets and **bold** timings. Avoid heavy jargon like 'thermal inversion', 'particulate resuspension', or 'infiltration rate'; if mentioning a science idea, explain it in one simple sentence (e.g., 'Cold night air traps smog near the ground').",
+      "2. Anchor advice to real daily moments (e.g., 'Before the 7:30 AM school run', 'While cooking dinner/tadka', 'On your evening scooter ride', 'Do wet mopping instead of dry sweeping', 'Place a rolled damp towel along the bottom gap of your main door').",
+      "3. Action-first structure: tell the user WHAT to do, HOW to do it, and WHY it helps in 1–2 short sentences.",
+      "4. NEVER diagnose medical conditions or prescribe medicine. If someone mentions wheezing, chest tightness, or trouble breathing, advise seeing a doctor right away.",
       "",
       "LIVE CONTEXT:",
-      `- City/Location: ${airQuality.locationName}`,
+      `- City/Location: ${safeCityTag}`,
       `- Current AQI: ${airQuality.aqi} (${tier.label}), PM2.5: ${airQuality.pm25} µg/m³, PM10: ${airQuality.pm10} µg/m³`,
-      `- Weather & Inversion: Wind ${airQuality.windKmh} km/h, Inversion Risk: ${airQuality.inversionRisk}`,
-      `- Hourly Forecast Snapshot: Best ventilation window ${airQuality.bestWindow.startHour}–${airQuality.bestWindow.endHour} (avg ${airQuality.bestWindow.avgPm25} µg/m³); Peak Lockdown zones: ${JSON.stringify(airQuality.lockdownZones)}; Curve: ${hourlyCompact}`,
-      `- Family Profile: ${profile.totalMembers} members; Sensitive groups: ${sensitiveLabels.join(", ") || "None listed"}; Commute: ${COMMUTE_MODE_LABELS[profile.commuteMode]}; Home: ${profile.dwellingType}, cooking fuel: ${profile.cookingFuel}, owns purifier: ${profile.ownsAirPurifier}, cross-ventilation: ${profile.hasCrossVentilation}; Budget tier: ${BUDGET_LABELS[profile.budgetPreference]}.`,
+      `- Weather: Wind ${airQuality.windKmh} km/h, Winter smog dynamics: ${airQuality.inversionRisk} thermal inversion / stagnant cold-air trapping (holding biomass & tailpipe PM2.5 near street level)`,
+      `- Today's Windows: Best time to open windows ${sanitizePromptText(airQuality.bestWindow.startHour, 20)}–${sanitizePromptText(airQuality.bestWindow.endHour, 20)} (avg ${airQuality.bestWindow.avgPm25} µg/m³); Stay-indoors peaks: ${safeZonesSummary}; Hourly trend: ${hourlyCompact}`,
+      `- Family Profile: ${profile.totalMembers} people; Sensitive members: ${sensitiveLabels.join(", ") || "None listed"}; Commute: ${COMMUTE_MODE_LABELS[profile.commuteMode]}; Home: ${profile.dwellingType}, stove: ${profile.cookingFuel}, owns purifier: ${profile.ownsAirPurifier}, cross-ventilation: ${profile.hasCrossVentilation}; Budget: ${BUDGET_LABELS[profile.budgetPreference]}.`,
     ].join("\n");
 
     const contents = messages.map((m) => ({
       role: m.role === "assistant" ? ("model" as const) : ("user" as const),
-      parts: [{ text: m.content }],
+      parts: [
+        {
+          text:
+            m.role === "user"
+              ? wrapUntrustedData("untrusted_user_input", m.content, 500)
+              : sanitizePromptText(m.content, 500),
+        },
+      ],
     }));
 
     const streamResult = await generateStreamWithModelFallback({

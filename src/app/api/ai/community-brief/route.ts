@@ -1,36 +1,17 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getAqiTierTheme } from "@/lib/aqi";
+import type { z } from "zod";
+import { getAqiTierTheme } from "@/lib/calculations";
 import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
+import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
+import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
+import {
+  CommunityBriefRequestSchema,
+  GeminiBriefSchema,
+  PROMPT_INJECTION_GUARD,
+  sanitizePromptText,
+  wrapUntrustedData,
+} from "@/lib/schemas";
 import type { CommunityBriefResponse } from "@/lib/types";
-
-const CommunityBriefRequestSchema = z.object({
-  airQuality: z.object({
-    locationName: z.string(),
-    aqi: z.number(),
-    pm25: z.number(),
-    pm10: z.number(),
-    windKmh: z.number(),
-    inversionRisk: z.string(),
-    bestWindow: z.object({
-      startHour: z.string(),
-      endHour: z.string(),
-      avgPm25: z.number(),
-    }),
-  }),
-  participatingHouseholds: z.number().int().min(10).max(5000),
-  audience: z.enum([
-    "Combined Civic Notice",
-    "School & Parents",
-    "RWA & Neighborhood",
-  ]),
-  activePledges: z.array(z.string()).max(8).optional(),
-});
-
-const GeminiBriefSchema = z.object({
-  title: z.string().min(6).max(140),
-  whatsappNotice: z.string().min(80).max(1600),
-});
 
 function buildDeterministicBrief(
   input: z.infer<typeof CommunityBriefRequestSchema>
@@ -48,24 +29,25 @@ function buildDeterministicBrief(
       : "Active drives: School-Run Carpool Pods & Zero Waste-Burning Watch.";
 
   const whatsappNotice = [
-    `*VAYUGUARD CIVIC AIR ADVISORY — ${airQuality.locationName.toUpperCase()}*`,
-    `Status: *AQI ${airQuality.aqi} (${tier.label})* | PM2.5: ${airQuality.pm25} µg/m³ | Inversion Risk: ${airQuality.inversionRisk}`,
+    `*VAYUGUARD NEIGHBORHOOD AIR UPDATE — ${airQuality.locationName.toUpperCase()}*`,
+    `Today's Air: *AQI ${airQuality.aqi} (${tier.label})* | Cold air is holding smoke near the ground today.`,
     ``,
-    `*1. School Recess & Morning Transit Rules:*`,
+    `*1. School Drop-Off & Playtime Rules:*`,
     isSevere
-      ? `• Shift all outdoor assemblies and PT classes indoors today; keep asthma rescue inhalers in school clinics.`
-      : `• Limit high-exertion outdoor sports for sensitive students before ${airQuality.bestWindow.startHour}.`,
+      ? `• Please keep kids indoors for recess and sports today; keep asthma inhalers in school bags.`
+      : `• Keep heavy outdoor play short before ${airQuality.bestWindow.startHour}.`,
     `• ${tier.maskGuidance}`,
-    `• Safest brief classroom/home airing window: *${airQuality.bestWindow.startHour}–${airQuality.bestWindow.endHour}*.`,
+    `• Best time to open classroom or home windows briefly: *${airQuality.bestWindow.startHour}–${airQuality.bestWindow.endHour}*.`,
     ``,
-    `*2. Carpool & Commute Tips:*`,
-    `• Join block carpool pods for morning drop-off; turn engines OFF during >30s gate waits to cut cold-start NOx/PM2.5.`,
-    `• Keep car cabin AC on *recirculation mode* until mid-afternoon.`,
+    `*2. Morning School-Run & Carpool Tips:*`,
+    `• Share a ride for the 7:30 AM school run and switch off car/scooter engines while waiting at the gate so smoke doesn't build up.`,
+    `• In cars, keep windows up and press the cabin 'recirculate air' button.`,
     ``,
-    `*3. Local Neighborhood Action (${participatingHouseholds.toLocaleString()} Families Target):*`,
-    `• Strictly zero leaf/trash burning by security or maintenance staff; wet-sweep driveways instead of dry brooming.`,
+    `*3. What We Can Do Together (${participatingHouseholds.toLocaleString()} Homes):*`,
+    `• Zero burning of dry leaves, trash, or bonfires—please alert society guards if you see smoke.`,
+    `• Sprinkle driveways with water and do wet mopping instead of dry sweeping so dust stays down.`,
     `• ${pledgeLine}`,
-    `• Collective impact if ${participatingHouseholds.toLocaleString()} households participate: *~${co2Tons} tons CO₂/week avoided* (~${carsOffRoad.toLocaleString()} cars off road daily).`,
+    `• Together, ${participatingHouseholds.toLocaleString()} homes cut *~${co2Tons} tons of CO₂ a week* (like taking *${carsOffRoad.toLocaleString()} cars* off local streets every day).`,
   ].join("\n");
 
   return {
@@ -77,21 +59,33 @@ function buildDeterministicBrief(
   };
 }
 
+/**
+ * POST /api/ai/community-brief
+ * Generates a ready-to-share WhatsApp advisory for schools, parents, and RWAs
+ * grounded in live AQI, winter smog dynamics, household context, and neighborhood pledges.
+ */
 export async function POST(request: Request) {
+  const rateLimit = checkRateLimit(request, {
+    namespace: "ai-community-brief",
+  });
+  if (!rateLimit.allowed) {
+    return buildRateLimitResponse(rateLimit);
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid JSON request body." },
+      { status: 400 }
+    );
   }
 
   const parsed = CommunityBriefRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      {
-        error: "Invalid community brief request",
-        issues: parsed.error.issues,
-      },
+      { error: "Invalid community brief request payload." },
       { status: 400 }
     );
   }
@@ -104,31 +98,66 @@ export async function POST(request: Request) {
       return NextResponse.json(fallback);
     }
 
-    const { airQuality, participatingHouseholds, audience, activePledges } =
-      input;
+    const {
+      airQuality,
+      participatingHouseholds,
+      audience,
+      activePledges,
+      profile,
+    } = input;
     const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
 
+    const sensitiveList =
+      profile?.sensitiveGroups && profile.sensitiveGroups.length > 0
+        ? profile.sensitiveGroups.join(", ")
+        : "children, seniors 65+, asthma-sensitive residents";
+    const commuteLabel = profile?.commuteMode
+      ? COMMUTE_MODE_LABELS[profile.commuteMode]
+      : "school cars & two-wheelers";
+    const cookingLabel = profile?.cookingFuel ?? "lpg";
+    const budgetLabel = profile?.budgetPreference
+      ? BUDGET_LABELS[profile.budgetPreference]
+      : "Zero-cost & Budget-friendly";
+
+    const safeCityTag = wrapUntrustedData(
+      "untrusted_city",
+      airQuality.locationName,
+      100
+    );
+    const safePledgesTag =
+      activePledges && activePledges.length > 0
+        ? activePledges
+            .map((p) => wrapUntrustedData("untrusted_pledge", p, 120))
+            .join(", ")
+        : "School Carpool Pod, Zero Waste Burning Watch";
+
     const systemInstruction = [
-      "You are VayuGuard AI's municipal & RWA communications coordinator.",
+      "You are VayuGuard AI's neighborhood & school community helper.",
+      PROMPT_INJECTION_GUARD,
       "Return ONLY valid raw JSON matching the exact schema — no markdown code fences.",
-      "Write calm, authoritative, practical WhatsApp/community notices with *bold* WhatsApp formatting and crisp bullet points.",
+      "Write warm, clear WhatsApp notices at an 8th-grade reading level using *bold* headers and short action bullets. Avoid heavy jargon like 'thermal inversion' or 'particulate resuspension'; explain in plain words (e.g., 'Cold air traps smoke near the ground').",
     ].join(" ");
 
     const prompt = `Draft a ready-to-share WhatsApp community notice for "${audience}" in JSON format.
 
-LOCAL TELEMETRY:
-- Location: ${airQuality.locationName}
+LOCAL TELEMETRY & WINTER SMOG DYNAMICS:
+- Location: ${safeCityTag}
 - AQI: ${airQuality.aqi} (${tier.label}), PM2.5: ${airQuality.pm25} µg/m³, PM10: ${airQuality.pm10} µg/m³
-- Wind: ${airQuality.windKmh} km/h, Inversion Risk: ${airQuality.inversionRisk}
-- Best Ventilation Window: ${airQuality.bestWindow.startHour}–${airQuality.bestWindow.endHour}
+- Wind & Stagnant Cold-Air Dynamics: Wind ${airQuality.windKmh} km/h, Thermal inversion / stagnant cold-air risk: ${airQuality.inversionRisk} (trapping biomass & tailpipe PM2.5 near street level)
+- Best time to open windows: ${sanitizePromptText(airQuality.bestWindow.startHour, 20)}–${sanitizePromptText(airQuality.bestWindow.endHour, 20)}
 - Target participating households: ${participatingHouseholds}
-- Active neighborhood pledges: ${activePledges?.join(", ") || "School Carpool Pod, Zero Waste Burning Watch"}
+- Active neighborhood pledges: ${safePledgesTag}
+
+HOUSEHOLD CONTEXT:
+- Sensitive groups to protect: ${sensitiveList}
+- Typical local commute mode: ${commuteLabel}
+- Common home cooking fuel: ${cookingLabel}, Budget focus: ${budgetLabel}
 
 MUST INCLUDE:
-1. Today's AQI & inversion risk headline
-2. Safe school recess & transit rules
-3. Carpool & cold-start reduction tips
-4. Local neighborhood pollution-reduction steps (zero open-waste burning, wet-sprinkling/mopping)
+1. Today's AQI & simple explanation of why cold air is trapping smoke
+2. Safe school recess & transit rules for kids and sensitive members
+3. Carpool & engine-off school-gate tips
+4. Local neighborhood pollution-reduction steps (zero open-waste burning, wet-sprinkling/mopping, exhaust while cooking)
 
 REQUIRED JSON:
 {

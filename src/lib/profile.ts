@@ -1,4 +1,6 @@
-import { getAqiTierTheme } from "./aqi";
+import { z } from "zod";
+import { getAqiTierTheme } from "./calculations";
+import { FAMILY_PROFILE_STORAGE_KEY } from "./constants";
 import type {
   AirQualityScenario,
   BudgetPreference,
@@ -7,8 +9,6 @@ import type {
   SensitiveGroupId,
   TailoredFamilyAlert,
 } from "./types";
-
-export const FAMILY_PROFILE_STORAGE_KEY = "vayuguard-family-profile-v1";
 
 export const QUICK_PICK_CITIES = [
   "Delhi NCR",
@@ -75,10 +75,48 @@ export const DEFAULT_FAMILY_PROFILE: FamilyProfile = {
   budgetPreference: "budget-friendly",
 };
 
+const StoredFamilyProfileSchema = z.object({
+  isConfigured: z.boolean().optional(),
+  locationPreset: z.string().optional(),
+  customCity: z.string().optional(),
+  totalMembers: z.number().int().min(1).max(20).optional(),
+  sensitiveGroups: z
+    .array(
+      z.enum([
+        "children-under-10",
+        "seniors-65-plus",
+        "asthma-respiratory",
+        "pregnant-members",
+      ])
+    )
+    .optional(),
+  commuteMode: z
+    .enum([
+      "car",
+      "two-wheeler",
+      "public-transit",
+      "walk-cycle",
+      "work-from-home",
+    ])
+    .optional(),
+  dwellingType: z.enum(["apartment", "independent-house"]).optional(),
+  cookingFuel: z.enum(["lpg", "induction", "biomass"]).optional(),
+  ownsAirPurifier: z.boolean().optional(),
+  hasCrossVentilation: z.boolean().optional(),
+  budgetPreference: z
+    .enum(["zero-cost-diy", "budget-friendly", "full-tech-hepa"])
+    .optional(),
+  updatedAt: z.string().optional(),
+});
+
 const PROFILE_CHANGE_EVENT = "vayuguard-profile-change";
 let cachedRawProfile: string | null | undefined;
 let cachedParsedProfile: FamilyProfile = DEFAULT_FAMILY_PROFILE;
 
+/**
+ * Loads and Zod-validates the persisted FamilyProfile from browser localStorage
+ * using a cached snapshot reference safe for React useSyncExternalStore.
+ */
 export function loadFamilyProfile(): FamilyProfile {
   if (typeof window === "undefined") return DEFAULT_FAMILY_PROFILE;
   try {
@@ -91,13 +129,33 @@ export function loadFamilyProfile(): FamilyProfile {
       cachedParsedProfile = DEFAULT_FAMILY_PROFILE;
       return cachedParsedProfile;
     }
-    const parsed = JSON.parse(raw) as Partial<FamilyProfile>;
+
+    const parsedJson: unknown = JSON.parse(raw);
+    const validated = StoredFamilyProfileSchema.safeParse(parsedJson);
+    if (!validated.success) {
+      cachedParsedProfile = DEFAULT_FAMILY_PROFILE;
+      return cachedParsedProfile;
+    }
+
+    const data = validated.data;
     cachedParsedProfile = {
-      ...DEFAULT_FAMILY_PROFILE,
-      ...parsed,
-      sensitiveGroups: Array.isArray(parsed.sensitiveGroups)
-        ? parsed.sensitiveGroups
-        : DEFAULT_FAMILY_PROFILE.sensitiveGroups,
+      isConfigured: data.isConfigured ?? DEFAULT_FAMILY_PROFILE.isConfigured,
+      locationPreset:
+        data.locationPreset ?? DEFAULT_FAMILY_PROFILE.locationPreset,
+      customCity: data.customCity ?? DEFAULT_FAMILY_PROFILE.customCity,
+      totalMembers: data.totalMembers ?? DEFAULT_FAMILY_PROFILE.totalMembers,
+      sensitiveGroups:
+        data.sensitiveGroups ?? DEFAULT_FAMILY_PROFILE.sensitiveGroups,
+      commuteMode: data.commuteMode ?? DEFAULT_FAMILY_PROFILE.commuteMode,
+      dwellingType: data.dwellingType ?? DEFAULT_FAMILY_PROFILE.dwellingType,
+      cookingFuel: data.cookingFuel ?? DEFAULT_FAMILY_PROFILE.cookingFuel,
+      ownsAirPurifier:
+        data.ownsAirPurifier ?? DEFAULT_FAMILY_PROFILE.ownsAirPurifier,
+      hasCrossVentilation:
+        data.hasCrossVentilation ?? DEFAULT_FAMILY_PROFILE.hasCrossVentilation,
+      budgetPreference:
+        data.budgetPreference ?? DEFAULT_FAMILY_PROFILE.budgetPreference,
+      updatedAt: data.updatedAt,
     };
     return cachedParsedProfile;
   } catch {
@@ -105,6 +163,9 @@ export function loadFamilyProfile(): FamilyProfile {
   }
 }
 
+/**
+ * Persists the FamilyProfile to browser localStorage and notifies active subscribers.
+ */
 export function saveFamilyProfile(profile: FamilyProfile): void {
   if (typeof window === "undefined") return;
   try {
@@ -114,10 +175,13 @@ export function saveFamilyProfile(profile: FamilyProfile): void {
     cachedParsedProfile = profile;
     window.dispatchEvent(new Event(PROFILE_CHANGE_EVENT));
   } catch {
-    // Ignore storage quota issues
+    // Ignore storage quota errors
   }
 }
 
+/**
+ * Subscribes to local and cross-tab FamilyProfile storage updates.
+ */
 export function subscribeToFamilyProfile(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const handler = () => callback();
@@ -129,10 +193,16 @@ export function subscribeToFamilyProfile(callback: () => void): () => void {
   };
 }
 
+/**
+ * Returns the deterministic SSR snapshot for FamilyProfile hydration.
+ */
 export function getFamilyProfileServerSnapshot(): FamilyProfile {
   return DEFAULT_FAMILY_PROFILE;
 }
 
+/**
+ * Resolves the active city string from a configured FamilyProfile, if any.
+ */
 export function getEffectiveCityFromProfile(
   profile: FamilyProfile
 ): string | null {
@@ -144,8 +214,8 @@ export function getEffectiveCityFromProfile(
 }
 
 /**
- * Computes a personalized alert badge & action bullets combining live AQI telemetry
- * with the household's sensitive groups, commute mode, home setup, and budget tier.
+ * Computes a personalized household alert badge and plain-English action bullets
+ * combining live AQI telemetry with sensitive groups, commute mode, and home setup.
  */
 export function buildTailoredFamilyAlert(
   scenario: AirQualityScenario,
@@ -165,96 +235,98 @@ export function buildTailoredFamilyAlert(
   const hasPregnant = profile.sensitiveGroups.includes("pregnant-members");
 
   let severityBadge = `${tier.label} Household Watch`;
+  const primaryGroup = activeGroups[0];
   if (pm25 > 120 && activeGroups.length > 0) {
     severityBadge = `High Priority · ${activeGroups.slice(0, 2).join(" & ")}`;
-  } else if (pm25 > 60 && activeGroups.length > 0) {
-    severityBadge = `Sensitive Watch · ${activeGroups[0]}`;
+  } else if (pm25 > 60 && primaryGroup) {
+    severityBadge = `Sensitive Watch · ${primaryGroup}`;
   } else if (!profile.isConfigured) {
     severityBadge = "Default Household Profile";
   }
 
-  let headline = `${profile.totalMembers}-member household (${COMMUTE_MODE_LABELS[profile.commuteMode]}): `;
+  let headline = `${profile.totalMembers}-person home (${COMMUTE_MODE_LABELS[profile.commuteMode]}): `;
   if (pm25 > 250) {
     headline +=
       activeGroups.length > 0
-        ? `Strict indoor stay recommended for ${activeGroups.join(", ")}.`
-        : "Avoid outdoor exertion and seal indoor living rooms immediately.";
+        ? `Keep ${activeGroups.join(", ")} indoors today and run air filters if you have them.`
+        : "Skip outdoor workouts and keep doors and windows shut tight.";
   } else if (pm25 > 120) {
     headline +=
       hasAsthma || hasKids
-        ? "Keep children and respiratory-sensitive members indoors outside the afternoon mixing window."
-        : "Minimize outdoor transit exposure and filter main sleeping quarters.";
+        ? `Keep children and asthma-sensitive family members indoors except during ${bestWindow.startHour}–${bestWindow.endHour}.`
+        : "Keep outdoor errands short and filter your main bedroom.";
   } else if (pm25 > 60) {
     headline +=
-      "Pace outdoor exertion and use respiratory protection during peak commute windows.";
+      "Take it easy outdoors and wear an N95 mask on busy roads.";
   } else {
     headline +=
-      "Conditions support normal routines; monitor road-corridor spikes if commuting openly.";
+      "Air looks safe for regular routines—just avoid standing behind idling traffic.";
   }
 
   const bullets: string[] = [];
 
-  // Commute-specific bullet
-  if (profile.commuteMode === "two-wheeler" || profile.commuteMode === "walk-cycle") {
+  if (
+    profile.commuteMode === "two-wheeler" ||
+    profile.commuteMode === "walk-cycle"
+  ) {
     bullets.push(
       pm25 > 60
-        ? `${COMMUTE_MODE_LABELS[profile.commuteMode]} exposure is high: wear a tight-seal N95/FFP2 respirator and eye protection.`
-        : `${COMMUTE_MODE_LABELS[profile.commuteMode]} is safe right now; avoid idling behind diesel buses.`
+        ? `On your ${COMMUTE_MODE_LABELS[profile.commuteMode]} trip: wear a tight N95 mask and glasses so smog stays out of your lungs and eyes.`
+        : `${COMMUTE_MODE_LABELS[profile.commuteMode]} is safe right now—just avoid idling behind buses at red lights.`
     );
   } else if (profile.commuteMode === "car") {
     bullets.push(
       pm25 > 60
-        ? "Switch car cabin HVAC to internal recirculation mode and check cabin filter seal."
-        : "Use recirculation on congested arterial roads."
+        ? "In your car: keep windows up and press the cabin 'recirculate air' button so outside exhaust doesn't blow in."
+        : "Use cabin air recirculation when stuck in slow traffic."
     );
   } else if (profile.commuteMode === "public-transit") {
     bullets.push(
       pm25 > 120
-        ? "Wear a fitted N95 on open platforms and last-mile walks; prefer enclosed AC metro cars."
-        : "Keep an N95 handy for crowded outdoor bus/station transfers."
+        ? "For your transit commute: wear a snug N95 mask on open platforms and while walking, and pick closed AC metro cars when you can."
+        : "Keep an N95 mask handy for busy bus stops and station walks."
     );
   } else {
     bullets.push(
-      `Work from Home advantage: keep workspace sealed during lockdown peaks and air out only ${bestWindow.startHour}–${bestWindow.endHour}.`
+      `Working from home helps today: keep windows closed during morning and evening smog, and air out only ${bestWindow.startHour}–${bestWindow.endHour}.`
     );
   }
 
-  // Home + Cooking + Purifier + Budget bullet
   if (profile.cookingFuel === "biomass") {
     bullets.push(
-      "Biomass cooking adds indoor PM2.5 rapidly: maximize kitchen exhaust or ventilate during cooking even on high-smog days."
+      "Cooking with wood or biomass fills closed rooms with smoke fast—turn on an exhaust fan or crack a kitchen window while cooking."
     );
   } else if (profile.cookingFuel === "lpg" && !profile.ownsAirPurifier) {
     bullets.push(
-      `Run kitchen chimney/exhaust while cooking LPG and cross-ventilate briefly (${bestWindow.startHour}–${bestWindow.endHour}).`
+      `While cooking dinner or tadka on LPG, run your kitchen exhaust fan and open windows briefly at ${bestWindow.startHour}–${bestWindow.endHour}.`
     );
   }
 
   if (!profile.ownsAirPurifier && pm25 > 60) {
     if (profile.budgetPreference === "zero-cost-diy") {
       bullets.push(
-        "Zero-cost DIY hack: wet-mop floors instead of dry sweeping and seal door gaps with damp rolled towels during peaks."
+        "Zero-cost home fix: do wet mopping instead of dry sweeping so dust doesn't fly back into the air, and place a rolled damp towel along the bottom gap of your main door."
       );
     } else if (profile.budgetPreference === "budget-friendly") {
       bullets.push(
-        "Budget hack: pair a box fan with a taped MERV-13 / HEPA replacement filter in the main bedroom."
+        "Budget home fix: tape a MERV-13 or HEPA filter panel to a standard box fan to clean your main bedroom air overnight."
       );
     } else {
       bullets.push(
-        "Tech recommendation: deploy a True HEPA H13 purifier sized for ≥4 ACH in bedrooms."
+        "Bedroom setup: place a True HEPA H13 purifier in your main sleeping room and keep the door shut."
       );
     }
   } else if (profile.ownsAirPurifier) {
     bullets.push(
       pm25 > 120
-        ? "Run your air purifier continuously on High/Auto in the primary bedroom and keep doors closed."
-        : "Run your purifier on Sleep/Medium mode overnight."
+        ? "Run your air purifier on High or Auto in the bedroom with the door shut so clean air stays trapped inside."
+        : "Run your air purifier on Sleep or Medium mode overnight."
     );
   }
 
   if (hasSeniors || hasPregnant) {
     bullets.push(
-      "Keep indoor hydration up and check pulse-ox / respiratory comfort for seniors and pregnant family members."
+      "Keep water handy and check in often on seniors and pregnant family members for coughing or shortness of breath."
     );
   }
 

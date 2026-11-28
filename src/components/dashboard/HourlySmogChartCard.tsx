@@ -1,0 +1,139 @@
+"use client";
+
+import { useMemo } from "react";
+import dynamic from "next/dynamic";
+import type { AirQualityScenario, AqiTierTheme } from "@/lib/types";
+
+interface HourlySmogChartCardProps {
+  scenario: AirQualityScenario;
+  theme: AqiTierTheme;
+}
+
+const LazyHourlySmogAreaChart = dynamic(
+  () =>
+    import("@/components/dashboard/HourlySmogAreaChart").then(
+      (mod) => mod.HourlySmogAreaChart
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-label="Loading hourly smog forecast chart"
+        className="h-full w-full rounded-xl bg-slate-100/80 animate-pulse"
+      />
+    ),
+  }
+);
+
+/**
+ * Dashboard card displaying the 24-hour smog forecast with lazy-loaded Recharts chart
+ * and screen-reader accessible plain-text summary.
+ */
+export function HourlySmogChartCard({
+  scenario,
+  theme,
+}: HourlySmogChartCardProps) {
+  const { bestWindow, lockdownZones } = scenario.ventilationAnalysis;
+  const primaryLockdown = lockdownZones[0];
+
+  const { peakPoint, chartAriaLabel, milestoneRows } = useMemo(() => {
+    const peak = scenario.hourlyTrend.reduce(
+      (best, pt) => (pt.pm25 > best.pm25 ? pt : best),
+      scenario.hourlyTrend[0] ?? { hour: "00:00", pm25: 0, aqi: 0 }
+    );
+    const lockdownText = primaryLockdown
+      ? `Peak smog lockdown window is ${primaryLockdown.startHour} to ${primaryLockdown.endHour}, reaching ${peak.pm25} micrograms per cubic meter at ${peak.hour}.`
+      : `Peak PM2.5 reaches ${peak.pm25} micrograms per cubic meter at ${peak.hour}.`;
+
+    const label = `24-hour PM2.5 smog forecast chart for ${scenario.locationName}. Safest window to open windows is ${bestWindow.startHour} to ${bestWindow.endHour} averaging ${bestWindow.avgPm25} micrograms per cubic meter. ${lockdownText}`;
+
+    const rows = scenario.hourlyTrend.filter((_, idx) => idx % 4 === 0);
+    return {
+      peakPoint: peak,
+      chartAriaLabel: label,
+      milestoneRows: rows,
+    };
+  }, [
+    bestWindow.avgPm25,
+    bestWindow.endHour,
+    bestWindow.startHour,
+    primaryLockdown,
+    scenario.hourlyTrend,
+    scenario.locationName,
+  ]);
+
+  return (
+    <div className="lg:col-span-2 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            Today&apos;s Hour-by-Hour Smog Forecast
+          </h2>
+          <p className="text-xs text-slate-600">
+            Green shows the best time to open windows; red shows peak smog hours when it&apos;s safer to stay indoors.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-medium text-emerald-900">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-xs bg-emerald-600"
+            />
+            Best Time to Open Windows: {bestWindow.startHour}–
+            {bestWindow.endHour}
+          </span>
+          {primaryLockdown && (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-medium text-rose-900">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-xs bg-rose-600"
+              />
+              Peak Smog — Stay Indoors: {primaryLockdown.startHour}–
+              {primaryLockdown.endHour}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="h-64 w-full" role="img" aria-label={chartAriaLabel}>
+        <LazyHourlySmogAreaChart
+          hourlyTrend={scenario.hourlyTrend}
+          accentHex={theme.accentHex}
+          bestStart={bestWindow.startHour}
+          bestEnd={bestWindow.endHour}
+          lockdownZones={lockdownZones}
+        />
+      </div>
+
+      <div className="sr-only">
+        <p>
+          Hourly PM2.5 summary for {scenario.locationName}: Peak smog is{" "}
+          {peakPoint.pm25} micrograms per cubic meter at {peakPoint.hour}.
+          Safest ventilation window is {bestWindow.startHour} to{" "}
+          {bestWindow.endHour} (average {bestWindow.avgPm25} micrograms per
+          cubic meter).
+        </p>
+        <table>
+          <caption>Sampled 24-hour PM2.5 and AQI levels</caption>
+          <thead>
+            <tr>
+              <th scope="col">Hour</th>
+              <th scope="col">PM2.5 (µg/m³)</th>
+              <th scope="col">US AQI</th>
+            </tr>
+          </thead>
+          <tbody>
+            {milestoneRows.map((pt) => (
+              <tr key={pt.hour}>
+                <td>{pt.hour}</td>
+                <td>{pt.pm25}</td>
+                <td>{pt.aqi}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

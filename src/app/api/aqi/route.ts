@@ -1,81 +1,34 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import type { z } from "zod";
 import {
   analyzeVentilationAndLockdown,
   calculateAqiFromPm25,
   getAqiTierTheme,
-} from "@/lib/aqi";
+} from "@/lib/calculations";
+import { aqiScenarioCache, geocodeCache } from "@/lib/cache";
 import {
   CITY_FALLBACK_COORDS,
   LIVE_FALLBACK_SCENARIO,
   SCENARIO_PRESETS,
 } from "@/lib/presets";
+import {
+  AqiQuerySchema,
+  GeocodingResponseSchema,
+  OpenMeteoAirResponseSchema,
+  OpenMeteoWeatherResponseSchema,
+} from "@/lib/schemas";
 import type { AirQualityScenario, HourlyAqiPoint } from "@/lib/types";
-
-const QuerySchema = z.object({
-  scenario: z
-    .enum([
-      "live",
-      "delhi-winter-peak",
-      "lahore-ncr-emergency",
-      "bengaluru-moderate",
-    ])
-    .optional(),
-  city: z.string().trim().min(1).max(100).optional(),
-  lat: z.coerce.number().min(-90).max(90).optional(),
-  lon: z.coerce.number().min(-180).max(180).optional(),
-  label: z.string().max(120).optional(),
-});
-
-interface GeocodingResponse {
-  results?: Array<{
-    name: string;
-    country?: string;
-    admin1?: string;
-    latitude: number;
-    longitude: number;
-  }>;
-}
-
-interface OpenMeteoAirResponse {
-  current?: {
-    pm2_5?: number;
-    pm10?: number;
-    nitrogen_dioxide?: number;
-    ozone?: number;
-    carbon_monoxide?: number;
-    sulphur_dioxide?: number;
-    us_aqi?: number;
-    european_aqi?: number;
-  };
-  hourly?: {
-    time?: string[];
-    pm2_5?: Array<number | null>;
-    us_aqi?: Array<number | null>;
-    european_aqi?: Array<number | null>;
-  };
-}
-
-interface OpenMeteoWeatherResponse {
-  current?: {
-    temperature_2m?: number;
-    relative_humidity_2m?: number;
-    wind_speed_10m?: number;
-  };
-  hourly?: {
-    wind_speed_10m?: Array<number | null>;
-  };
-}
 
 function buildFallbackForCity(cityQuery?: string): AirQualityScenario {
   const key = cityQuery?.trim().toLowerCase() ?? "";
   const matched = CITY_FALLBACK_COORDS[key];
   if (!matched) {
+    const fallbackName = cityQuery
+      ? `${cityQuery.slice(0, 70)} (Offline Calibrated Fallback)`
+      : LIVE_FALLBACK_SCENARIO.locationName;
     return {
       ...LIVE_FALLBACK_SCENARIO,
-      locationName: cityQuery
-        ? `${cityQuery} (Offline Calibrated Fallback)`
-        : LIVE_FALLBACK_SCENARIO.locationName,
+      locationName: fallbackName.slice(0, 100),
     };
   }
 
@@ -114,9 +67,14 @@ function buildFallbackForCity(cityQuery?: string): AirQualityScenario {
   };
 }
 
+/**
+ * GET /api/aqi
+ * Returns hyperlocal air quality telemetry, 24-hour hourly PM2.5 curve, and safe
+ * ventilation windows from Open-Meteo or calibrated demo scenario presets.
+ */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const parsed = QuerySchema.safeParse({
+  const parsed = AqiQuerySchema.safeParse({
     scenario: searchParams.get("scenario") ?? undefined,
     city: searchParams.get("city") ?? undefined,
     lat: searchParams.get("lat") ?? undefined,
@@ -126,14 +84,13 @@ export async function GET(request: Request) {
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid AQI query parameters", issues: parsed.error.issues },
+      { error: "Invalid AQI query parameters." },
       { status: 400 }
     );
   }
 
   const { scenario, city, lat, lon, label } = parsed.data;
 
-  // Return preset directly if a non-live scenario was requested without city/coords override
   if (scenario && scenario !== "live" && !city && lat === undefined) {
     return NextResponse.json(SCENARIO_PRESETS[scenario]);
   }
@@ -144,60 +101,88 @@ export async function GET(request: Request) {
   let resolvedRegionLabel = "Open-Meteo Live Atmospheric Feed";
 
   try {
-    // Resolve city name via Open-Meteo Geocoding API if city param is supplied
     if (city && (lat === undefined || lon === undefined)) {
       const normalizedCity = city.toLowerCase();
-      const searchName =
-        normalizedCity === "delhi ncr" ? "New Delhi" : city;
+      const cachedGeo = geocodeCache.get(`city:${normalizedCity}`);
 
-      const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-        searchName
-      )}&count=1&language=en&format=json`;
+      if (cachedGeo) {
+        targetLat = cachedGeo.lat;
+        targetLon = cachedGeo.lon;
+        resolvedLocationName = cachedGeo.locationName;
+        resolvedRegionLabel = cachedGeo.regionLabel;
+      } else {
+        const searchName = normalizedCity === "delhi ncr" ? "New Delhi" : city;
 
-      const geoRes = await fetch(geoUrl, {
-        signal: AbortSignal.timeout(4500),
-        cache: "no-store",
-      });
+        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          searchName
+        )}&count=1&language=en&format=json`;
 
-      if (geoRes.ok) {
-        const geoData = (await geoRes.json()) as GeocodingResponse;
-        const first = geoData.results?.[0];
-        if (first) {
-          targetLat = first.latitude;
-          targetLon = first.longitude;
-          resolvedLocationName = [first.name, first.country]
-            .filter(Boolean)
-            .join(", ");
-          resolvedRegionLabel = [
-            first.admin1,
-            "Open-Meteo Live Feed",
-          ]
-            .filter(Boolean)
-            .join(" · ");
-        } else {
-          const fallbackMatch = CITY_FALLBACK_COORDS[normalizedCity];
-          if (fallbackMatch) {
-            targetLat = fallbackMatch.lat;
-            targetLon = fallbackMatch.lon;
-            resolvedLocationName = fallbackMatch.name;
-            resolvedRegionLabel = `${fallbackMatch.region} · Open-Meteo Live Feed`;
+        const geoRes = await fetch(geoUrl, {
+          signal: AbortSignal.timeout(10_000),
+          cache: "no-store",
+        });
+
+        if (geoRes.ok) {
+          const rawGeo: unknown = await geoRes.json();
+          const geoParsed = GeocodingResponseSchema.safeParse(rawGeo);
+          const first = geoParsed.success
+            ? geoParsed.data.results?.[0]
+            : undefined;
+          if (first) {
+            targetLat = first.latitude;
+            targetLon = first.longitude;
+            resolvedLocationName = [first.name, first.country]
+              .filter(Boolean)
+              .join(", ")
+              .slice(0, 100);
+            resolvedRegionLabel = [first.admin1, "Open-Meteo Live Feed"]
+              .filter(Boolean)
+              .join(" · ");
+            geocodeCache.set(`city:${normalizedCity}`, {
+              lat: targetLat,
+              lon: targetLon,
+              locationName: resolvedLocationName,
+              regionLabel: resolvedRegionLabel,
+            });
           } else {
-            return NextResponse.json(
-              { error: `Could not geocode city "${city}"` },
-              { status: 404 }
-            );
+            const fallbackMatch = CITY_FALLBACK_COORDS[normalizedCity];
+            if (fallbackMatch) {
+              targetLat = fallbackMatch.lat;
+              targetLon = fallbackMatch.lon;
+              resolvedLocationName = fallbackMatch.name;
+              resolvedRegionLabel = `${fallbackMatch.region} · Open-Meteo Live Feed`;
+              geocodeCache.set(`city:${normalizedCity}`, {
+                lat: targetLat,
+                lon: targetLon,
+                locationName: resolvedLocationName,
+                regionLabel: resolvedRegionLabel,
+              });
+            } else {
+              return NextResponse.json(
+                { error: "Could not find coordinates for the requested city." },
+                { status: 404 }
+              );
+            }
           }
         }
       }
+    }
+
+    const aqiCacheKey = `loc:${targetLat.toFixed(2)},${targetLon.toFixed(2)}:${(resolvedLocationName || "gps").toLowerCase()}`;
+    const cachedScenario = aqiScenarioCache.get(aqiCacheKey);
+    if (cachedScenario) {
+      return NextResponse.json(cachedScenario, {
+        headers: { "X-Vayuguard-Cache": "HIT" },
+      });
     }
 
     const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${targetLat}&longitude=${targetLon}&current=pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide,us_aqi,european_aqi&hourly=pm2_5,us_aqi,european_aqi&forecast_days=1&timezone=auto`;
     const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${targetLat}&longitude=${targetLon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&hourly=wind_speed_10m&forecast_days=1&timezone=auto`;
 
     const [airRes, weatherRes] = await Promise.all([
-      fetch(airUrl, { signal: AbortSignal.timeout(5000), cache: "no-store" }),
+      fetch(airUrl, { signal: AbortSignal.timeout(10_000), cache: "no-store" }),
       fetch(weatherUrl, {
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(10_000),
         cache: "no-store",
       }),
     ]);
@@ -206,18 +191,29 @@ export async function GET(request: Request) {
       throw new Error(`Open-Meteo air quality error: ${airRes.status}`);
     }
 
-    const airData = (await airRes.json()) as OpenMeteoAirResponse;
-    const weatherData = weatherRes.ok
-      ? ((await weatherRes.json()) as OpenMeteoWeatherResponse)
-      : null;
+    const rawAir: unknown = await airRes.json();
+    const airParsed = OpenMeteoAirResponseSchema.safeParse(rawAir);
+    if (!airParsed.success) {
+      throw new Error("Unexpected Open-Meteo air quality schema");
+    }
+    const airData = airParsed.data;
+
+    let weatherData: z.infer<typeof OpenMeteoWeatherResponseSchema> | null =
+      null;
+    if (weatherRes.ok) {
+      const rawWeather: unknown = await weatherRes.json();
+      const weatherParsed = OpenMeteoWeatherResponseSchema.safeParse(rawWeather);
+      if (weatherParsed.success) {
+        weatherData = weatherParsed.data;
+      }
+    }
 
     const pm25 = Math.round(airData.current?.pm2_5 ?? 38);
     const pm10 = Math.round(airData.current?.pm10 ?? 72);
     const no2 = Math.round(airData.current?.nitrogen_dioxide ?? 32);
     const o3 = Math.round(airData.current?.ozone ?? 41);
-    const coMg = Number(
-      (((airData.current?.carbon_monoxide ?? 600) as number) / 1000).toFixed(1)
-    );
+    const coRaw = airData.current?.carbon_monoxide ?? 600;
+    const coMg = Number((coRaw / 1000).toFixed(1));
     const so2 = Math.round(airData.current?.sulphur_dioxide ?? 12);
 
     const aqi =
@@ -249,16 +245,16 @@ export async function GET(request: Request) {
             const hAqi = Math.round(
               hourlyAqi[idx] ?? calculateAqiFromPm25(hPm)
             );
-            const hEu =
-              typeof hourlyEuAqi[idx] === "number"
-                ? Math.round(hourlyEuAqi[idx] as number)
-                : undefined;
+            const euVal = hourlyEuAqi[idx];
+            const hEu = typeof euVal === "number" ? Math.round(euVal) : undefined;
+            const windVal = hourlyWind[idx];
             const hWind =
-              typeof hourlyWind[idx] === "number"
-                ? Math.round(hourlyWind[idx] as number)
-                : windKmh;
-            const hourLabel = isoTime.includes("T")
-              ? isoTime.split("T")[1].slice(0, 5)
+              typeof windVal === "number" ? Math.round(windVal) : windKmh;
+            const timePart = isoTime.includes("T")
+              ? isoTime.split("T")[1]
+              : undefined;
+            const hourLabel = timePart
+              ? timePart.slice(0, 5)
               : `${String(idx).padStart(2, "0")}:00`;
             return {
               hour: hourLabel,
@@ -341,8 +337,12 @@ export async function GET(request: Request) {
       source: "live-sensor",
     };
 
-    return NextResponse.json(payload);
-  } catch {
+    aqiScenarioCache.set(aqiCacheKey, payload);
+    return NextResponse.json(payload, {
+      headers: { "X-Vayuguard-Cache": "MISS" },
+    });
+  } catch (error) {
+    console.error("Open-Meteo live AQI fetch failed, serving fallback:", error);
     return NextResponse.json(buildFallbackForCity(city));
   }
 }

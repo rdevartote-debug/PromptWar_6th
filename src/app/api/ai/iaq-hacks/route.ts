@@ -1,202 +1,186 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getAqiTierTheme } from "@/lib/aqi";
+import type { z } from "zod";
+import { getAqiTierTheme } from "@/lib/calculations";
+import { buildAiCacheKey, geminiIaqCache } from "@/lib/cache";
 import { generateWithModelFallback, isGeminiConfigured } from "@/lib/gemini";
-import { BUDGET_LABELS } from "@/lib/profile";
+import { BUDGET_LABELS, COMMUTE_MODE_LABELS } from "@/lib/profile";
+import { buildRateLimitResponse, checkRateLimit } from "@/lib/rate-limit";
+import {
+  GeminiIaqPayloadSchema,
+  IaqRequestSchema,
+  PROMPT_INJECTION_GUARD,
+  wrapUntrustedData,
+} from "@/lib/schemas";
 import type { IaqHack, IaqHacksResponse } from "@/lib/types";
-
-const IaqRequestSchema = z.object({
-  profile: z.object({
-    ownsAirPurifier: z.boolean(),
-    cookingFuel: z.enum(["lpg", "induction", "biomass"]),
-    dwellingType: z.enum(["apartment", "independent-house"]),
-    hasCrossVentilation: z.boolean(),
-    budgetPreference: z.enum([
-      "zero-cost-diy",
-      "budget-friendly",
-      "full-tech-hepa",
-    ]),
-    totalMembers: z.number().int().min(1).max(20).optional(),
-    sensitiveGroups: z.array(z.string()).optional(),
-  }),
-  airQuality: z.object({
-    locationName: z.string(),
-    aqi: z.number(),
-    pm25: z.number(),
-    pm10: z.number(),
-    windKmh: z.number().optional(),
-    inversionRisk: z.string().optional(),
-  }),
-});
-
-const HackSchema = z.object({
-  id: z.string().min(1),
-  room: z.enum(["Living Room", "Kitchen", "Bedroom", "Entryway"]),
-  title: z.string().min(4).max(120),
-  difficulty: z.enum(["Zero-Cost", "Low-Cost DIY", "Upgrade"]),
-  estimatedCost: z.string().min(1).max(40),
-  stepByStep: z.array(z.string().min(6).max(220)).min(2).max(4),
-  targetPollutant: z.string().min(2).max(60),
-  indoorReductionPercent: z.number().min(4).max(60),
-  impactExplanation: z.string().min(12).max(320),
-});
-
-const GeminiIaqPayloadSchema = z.object({
-  summary: z.string().min(15).max(360),
-  hacks: z.array(HackSchema).min(6).max(12),
-});
 
 function buildDeterministicIaqFallback(
   input: z.infer<typeof IaqRequestSchema>
 ): IaqHacksResponse {
   const { profile, airQuality } = input;
-  const tier = getAqiTierTheme(airQuality.aqi, airQuality.pm25);
 
   const hacks: IaqHack[] = [
     {
       id: "hack-living-seal",
       room: "Living Room",
-      title: "Seal Window & Balcony Draft Gaps",
+      title: "Block Door & Window Gaps with Rolled Damp Towels",
       difficulty: "Zero-Cost",
       estimatedCost: "₹0 / $0",
       stepByStep: [
-        "Roll damp cotton towels tightly against bottom balcony door gaps and loose window tracks.",
-        "Draw heavy curtains across single-pane glass before sunset to create a stagnant air buffer.",
+        "Roll up a damp cotton towel and press it firmly along the bottom gap of your balcony and main doors.",
+        "Pull heavy curtains shut over single-pane windows before sunset to block chilly drafts.",
       ],
-      targetPollutant: "Outdoor PM2.5 Infiltration",
+      targetPollutant: "Outside Smog Leaking In",
       indoorReductionPercent: 18,
       impactExplanation:
-        "Reduces pressure-driven PM2.5 infiltration through window cracks by ~18%, preventing indoor AQI from tracking outdoor inversion spikes.",
+        "Stops outdoor smog from sneaking under door and window cracks (~18% cleaner room air).",
+      environmentalBenefit:
+        "Keeps indoor heat inside too, cutting winter room-heater electricity or fuel use.",
     },
     profile.ownsAirPurifier
       ? {
-          id: "hack-living-hepa",
-          room: "Living Room",
-          title: "Pre-Filter Vacuuming & Continuous HEPA Zone",
-          difficulty: "Zero-Cost",
-          estimatedCost: "₹0 / $0",
-          stepByStep: [
-            "Vacuum or wipe the outer mesh pre-filter weekly so dust cakes do not choke airflow.",
-            "Place the purifier 30 cm away from walls and run it continuously on Medium-High with doors shut.",
-          ],
-          targetPollutant: "PM2.5 & Fine Aerosols",
-          indoorReductionPercent: 45,
-          impactExplanation:
-            "Restores peak CADR airflow to strip up to ~45% of suspended PM2.5 particulates in a closed living room.",
-        }
+        id: "hack-living-hepa",
+        room: "Living Room",
+        title: "Clean Purifier Mesh & Run It with Doors Shut",
+        difficulty: "Zero-Cost",
+        estimatedCost: "₹0 / $0",
+        stepByStep: [
+          "Wipe or vacuum the outer mesh screen once a week so clogged dust doesn't slow down airflow.",
+          "Pull the purifier 1 foot away from the wall, shut the living room door, and run it on Medium or High.",
+        ],
+        targetPollutant: "Fine Smoke & Dust (PM2.5)",
+        indoorReductionPercent: 45,
+        impactExplanation:
+          "Keeps air flowing fast through the filter so it traps up to ~45% of fine smoke particles inside your closed room.",
+        environmentalBenefit:
+          "Clean pre-filters stop the fan motor from straining, cutting electricity draw and extending HEPA cartridge life.",
+      }
       : {
-          id: "hack-living-corsi",
-          room: "Living Room",
-          title: "DIY Corsi-Rosenthal Box Fan Filter",
-          difficulty: "Low-Cost DIY",
-          estimatedCost: "Under ₹1,500",
-          stepByStep: [
-            "Tape a 20-inch square box fan (exhaust side facing up) onto a cube of 4 MERV-13 / HEPA replacement panels.",
-            "Seal all cardboard and filter seams with wide duct tape so air is forced strictly through the media.",
-            "Run on medium speed continuously inside the closed living room.",
-          ],
-          targetPollutant: "PM2.5 & Ultrafine Soot",
-          indoorReductionPercent: 48,
-          impactExplanation:
-            "Delivers high-volume CADR comparable to commercial purifiers, dropping closed-room PM2.5 by ~48% at a fraction of retail cost.",
-        },
+        id: "hack-living-corsi",
+        room: "Living Room",
+        title: "Make a Low-Cost Box-Fan Air Cleaner",
+        difficulty: "Low-Cost DIY",
+        estimatedCost: "Under ₹1,500",
+        stepByStep: [
+          "Tape a standard square box fan (pointing up) onto 4 replacement MERV-13 or HEPA filter panels shaped like a cube.",
+          "Seal every cardboard and edge gap with wide tape so all room air gets pulled right through the filters.",
+          "Run it on medium speed in the evening with living room doors closed.",
+        ],
+        targetPollutant: "Fine Smoke & Soot (PM2.5)",
+        indoorReductionPercent: 48,
+        impactExplanation:
+          "Pushes room air through real filter paper just like expensive purifiers, cutting indoor smoke by ~48% on a tight budget.",
+        environmentalBenefit:
+          "Uses an ordinary box fan and less plastic/shipping waste than buying multiple imported appliances.",
+      },
     {
       id: "hack-kitchen-exhaust",
       room: "Kitchen",
       title:
         profile.cookingFuel === "biomass"
-          ? "Exhaust-Assisted Cooking & Clean Kettle Shift"
-          : "Exhaust Fan + Lid Cooking Protocol",
+          ? "Use Exhaust Fan & Electric Kettle While Cooking"
+          : "Run Exhaust Fan & Cover Pots While Cooking Dinner/Tadka",
       difficulty: "Zero-Cost",
       estimatedCost: "₹0 / $0",
       stepByStep: [
-        "Switch on the kitchen chimney or exhaust fan 5 minutes before lighting the burner and keep it on 15 minutes after.",
-        "Cover pots with tight lids and favor pressure-cooking over open high-flame frying.",
+        "Turn on your kitchen chimney or exhaust fan 5 minutes before lighting the stove, and leave it on 15 minutes after.",
+        "Put a tight lid on boiling or simmering pots, and use a pressure cooker instead of open frying when possible.",
       ],
-      targetPollutant: "NO₂ & Cooking PM2.5",
+      targetPollutant: "Cooking Fumes (NO₂) & Oil Smoke",
       indoorReductionPercent: 22,
       impactExplanation:
-        "Captures nitrogen dioxide (NO₂) and aerosolized cooking oil droplets at the source, cutting indoor kitchen PM2.5 spikes by ~22%.",
+        "Pulls gas fumes and frying smoke straight outside before they drift into your living room and bedrooms (~22% drop).",
+      environmentalBenefit:
+        "Covered pots and pressure cooking cook faster and cut LPG/biomass gas burned by ~15–20%.",
     },
     {
       id: "hack-kitchen-induction",
       room: "Kitchen",
-      title: "Shift Tea, Boiling & Simmering to Electric Induction",
+      title: "Boil Water & Simmer Dal on Electric Kettle or Induction",
       difficulty: "Upgrade",
       estimatedCost: "₹2,000–₹3,500",
       stepByStep: [
-        "Offload water boiling, milk warming, and slow simmering from open LPG/biomass flames to an electric kettle or induction plate.",
-        "Keep the kitchen door shut while cooking to isolate combustion gases from bedrooms.",
+        "Use an electric kettle for morning chai/water and an induction cooktop for slow simmering instead of an open flame.",
+        "Keep the kitchen door shut while cooking dinner so fumes stay contained.",
       ],
-      targetPollutant: "NO₂, CO & Ultrafine Particles",
+      targetPollutant: "Gas Fumes (NO₂) & Smoke",
       indoorReductionPercent: 16,
       impactExplanation:
-        "Eliminates indoor open-flame NO₂ and carbon monoxide emissions during sealed winter lockdown hours (~16% lower indoor burden).",
+        "Removes open-flame fumes that get trapped indoors when winter windows are shut (~16% cleaner home air).",
+      environmentalBenefit:
+        "Eliminates direct combustion of fossil LPG or wood fuel indoors, lowering household CO₂ and soot.",
     },
     {
       id: "hack-bedroom-mop",
       room: "Bedroom",
-      title: "Wet-Mop Floors & Damp Microfiber Dusting",
+      title: "Do Wet Mopping Instead of Dry Sweeping",
       difficulty: "Zero-Cost",
       estimatedCost: "₹0 / $0",
       stepByStep: [
-        "Replace dry brooms and feather dusters completely with a damp microfiber mop every morning.",
-        "Wipe bedframes, window sills, and ceiling fan blades with a moist cloth twice a week.",
+        "Swap dry brooms and feather dusters for a damp mop every morning so dust doesn't fly back into the air.",
+        "Wipe window sills, bedframes, and fan blades with a wet cloth twice a week.",
       ],
-      targetPollutant: "Indoor Dust Resuspension (PM10/PM2.5)",
+      targetPollutant: "Settled Floor Dust (PM10/PM2.5)",
       indoorReductionPercent: 15,
       impactExplanation:
-        "Stops dry sweeping from kicking settled toxic dust back into sleeping breathing zones, lowering indoor particulate load by ~15%.",
+        "Dry brooms kick toxic smog dust right back up to where kids and elders breathe; wet mopping traps it cleanly (~15% drop).",
+      environmentalBenefit:
+        "Requires zero electricity or disposable filter cartridges while removing settled street soot permanently.",
     },
     {
       id: "hack-bedroom-hepa",
       room: "Bedroom",
-      title: "Single-Room Clean-Air Sleep Sanctuary",
+      title: "Turn One Bedroom into a Clean-Air Sleep Room",
       difficulty: profile.ownsAirPurifier ? "Zero-Cost" : "Upgrade",
       estimatedCost: profile.ownsAirPurifier ? "₹0 / $0" : "₹6,500–₹11,000",
       stepByStep: [
-        "Place a True HEPA H13 unit near the bed (not behind curtains) and close the bedroom door by 18:00.",
-        "Insert foam weatherstripping along the bedroom door frame to hold clean air pressure overnight.",
+        "Set your purifier near the bed (not hidden behind curtains) and shut the bedroom door by 6:00 PM.",
+        "Stick cheap foam tape along the bedroom door frame so clean air stays inside all night.",
       ],
-      targetPollutant: "Nocturnal PM2.5",
+      targetPollutant: "Nighttime Smog (PM2.5)",
       indoorReductionPercent: 42,
       impactExplanation:
-        "Creates an isolated 8-hour low-PM2.5 recovery sanctuary during peak nocturnal inversion (~42% indoor AQI reduction).",
+        "Gives kids and seniors 8 hours of much cleaner air while cold night air traps heavy smog outside (~42% cleaner).",
+      environmentalBenefit:
+        "Filtering one closed sleeping room uses ~60% less energy than running multiple units across an open flat.",
     },
     {
       id: "hack-entryway-airlock",
       room: "Entryway",
-      title: "Shoes-Off Mat & Coat Shake-Out Zone",
+      title: "Leave Shoes & Winter Coats at the Front Door",
       difficulty: "Zero-Cost",
       estimatedCost: "₹0 / $0",
       stepByStep: [
-        "Keep outdoor shoes on a washable dampened coir mat outside or right inside the main door.",
-        "Hang outdoor winter jackets in the entryway vestibule instead of bringing them into bedrooms.",
+        "Keep a damp doormat by the entrance and take off outdoor shoes right at the door.",
+        "Hang outdoor jackets and scarves on a hook in the hallway instead of tossing them on bedroom beds.",
       ],
-      targetPollutant: "Tracked Road Dust & Heavy Metals",
+      targetPollutant: "Street Dust & Soot Tracked Indoors",
       indoorReductionPercent: 10,
       impactExplanation:
-        "Prevents road-corridor PM10, tire wear particles, and soot tracked on soles and wool coats from entering living spaces (~10% drop).",
+        "Stops street soot and heavy road dust clinging to shoe soles and wool coats from spreading onto carpets and pillows (~10% drop).",
+      environmentalBenefit:
+        "Cuts repeated vacuuming, laundry water, and indoor detergent use by keeping heavy street grime at the door.",
     },
     {
       id: "hack-entryway-weatherstrip",
       room: "Entryway",
-      title: "Adhesive Door-Sweep & Foam Weatherstripping",
+      title: "Stick a Rubber Sweep & Foam Strip on the Main Door",
       difficulty: "Low-Cost DIY",
       estimatedCost: "Under ₹450",
       stepByStep: [
-        "Clean the bottom edge of the main entry door and stick on a silicone/rubber door sweep.",
-        "Apply self-adhesive EPDM foam tape along the top and latch-side door jamb.",
+        "Wipe the bottom of your main front door and press on a peel-and-stick rubber door sweep.",
+        "Run cheap self-adhesive foam tape along the top and side frame where daylight peeks through.",
       ],
-      targetPollutant: "Stairwell & Corridor Smog Drafts",
+      targetPollutant: "Hallway & Stairwell Smog Drafts",
       indoorReductionPercent: 14,
       impactExplanation:
-        "Blocks corridor stack-effect drafts that continuously pull unfiltered stairwell smog into apartments (~14% infiltration drop).",
+        "Blocks smoky stairwell drafts from blowing straight into your apartment all day and night (~14% cleaner indoor air).",
+      environmentalBenefit:
+        "Sealing drafts keeps rooms warmer naturally, reducing winter space-heater electricity demand.",
     },
   ];
 
   return {
-    summary: `Calibrated for ${airQuality.locationName} (${tier.label} · PM2.5 ${airQuality.pm25} µg/m³) and your ${BUDGET_LABELS[profile.budgetPreference]} setup (${profile.ownsAirPurifier ? "HEPA purifier owned" : "no purifier owned"}, ${profile.cookingFuel.toUpperCase()} cooking).`,
+    summary: `Tailored for ${airQuality.locationName} (PM2.5 ${airQuality.pm25} µg/m³) and your ${BUDGET_LABELS[profile.budgetPreference]} home (${profile.ownsAirPurifier ? "air purifier owned" : "no purifier yet"}, ${profile.cookingFuel.toUpperCase()} stove).`,
     infiltrationBaselinePercent: 65,
     hacks,
     source: "demo-fallback",
@@ -204,49 +188,100 @@ function buildDeterministicIaqFallback(
   };
 }
 
+/**
+ * POST /api/ai/iaq-hacks
+ * Generates 8 room-by-room indoor air hacks tailored to home environment,
+ * budget tier, cooking fuel, and outdoor winter smog conditions.
+ */
 export async function POST(request: Request) {
+  const rateLimit = checkRateLimit(request, { namespace: "ai-iaq-hacks" });
+  if (!rateLimit.allowed) {
+    return buildRateLimitResponse(rateLimit);
+  }
+
   let rawBody: unknown;
   try {
     rawBody = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid JSON request body." },
+      { status: 400 }
+    );
   }
 
   const parsed = IaqRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid IAQ hacks payload", issues: parsed.error.issues },
+      { error: "Invalid IAQ hacks request payload." },
       { status: 400 }
     );
   }
 
   const input = parsed.data;
   try {
+    const tier = getAqiTierTheme(input.airQuality.aqi, input.airQuality.pm25);
+    const cacheKey = buildAiCacheKey({
+      namespace: "iaq",
+      city: input.airQuality.locationName,
+      aqiTier: tier.severity,
+      familyProfile: input.profile,
+    });
+
+    const cachedIaq = geminiIaqCache.get(cacheKey);
+    if (cachedIaq) {
+      return NextResponse.json(cachedIaq, {
+        headers: { "X-Vayuguard-Cache": "HIT" },
+      });
+    }
+
     const fallback = buildDeterministicIaqFallback(input);
 
     if (!isGeminiConfigured()) {
-      return NextResponse.json(fallback);
+      return NextResponse.json(fallback, {
+        headers: { "X-Vayuguard-Cache": "MISS" },
+      });
     }
 
     const { profile, airQuality } = input;
     const systemInstruction = [
-      "You are VayuGuard AI's building science & indoor air quality engineer.",
+      "You are VayuGuard AI's practical home-air helper for everyday families.",
+      PROMPT_INJECTION_GUARD,
       "Return ONLY valid raw JSON matching the exact schema — no markdown fences, no prose outside JSON.",
-      "Every hack must be practical, scientifically accurate, and never recommend ineffective myths like houseplants for severe smog.",
+      "TONE & CLARITY RULES:",
+      "1. Write at an 8th-grade reading level. Never use heavy jargon like 'particulate resuspension', 'infiltration rate', or 'stack-effect' in titles or steps. If mentioning a science idea, explain it in one simple sentence.",
+      "2. Use concrete home examples: 'Do wet mopping instead of dry sweeping so dust doesn't fly back into the air', 'Place a rolled damp towel along the bottom gap of your main door', 'Turn on the exhaust fan and cover pans while cooking dinner/tadka'.",
+      "3. Action-first structure: tell the user WHAT to do, HOW to do it, and WHY it helps in 1-2 short sentences.",
+      "4. Never recommend ineffective myths like houseplants for clearing severe smog.",
     ].join(" ");
+
+    const sensitiveText =
+      profile.sensitiveGroups && profile.sensitiveGroups.length > 0
+        ? profile.sensitiveGroups.join(", ")
+        : "none";
+    const commuteText = profile.commuteMode
+      ? COMMUTE_MODE_LABELS[profile.commuteMode]
+      : "mixed urban commute";
+    const safeCityTag = wrapUntrustedData(
+      "untrusted_city",
+      airQuality.locationName,
+      100
+    );
 
     const prompt = `Generate 8 tailored indoor air quality (IAQ) hacks (2 per room across "Living Room", "Kitchen", "Bedroom", "Entryway") as strict JSON.
 
-HOME ENVIRONMENT:
+HOME & FAMILY PROFILE:
+- Sensitive family members: ${sensitiveText} (Members: ${profile.totalMembers ?? 4})
+- Commute mode: ${commuteText} (affects tracked road dust and coats at entryway)
 - Owns Air Purifier: ${profile.ownsAirPurifier}
 - Cooking Fuel: ${profile.cookingFuel}
 - Dwelling Type: ${profile.dwellingType}
 - Cross-Ventilation Access: ${profile.hasCrossVentilation}
 - Budget Preference: ${BUDGET_LABELS[profile.budgetPreference]}
 
-OUTDOOR AIR QUALITY:
-- Location: ${airQuality.locationName}
+OUTDOOR AIR & WINTER SMOG DYNAMICS:
+- Location: ${safeCityTag}
 - AQI: ${airQuality.aqi}, PM2.5: ${airQuality.pm25} µg/m³, PM10: ${airQuality.pm10} µg/m³
+- Wind: ${airQuality.windKmh ?? 5} km/h, Stagnant cold-air / thermal inversion risk: ${airQuality.inversionRisk ?? "High"} (trapping biomass & tailpipe PM2.5 close to ground level)
 
 REQUIREMENTS:
 - Include a mix of "Zero-Cost", "Low-Cost DIY", and "Upgrade" hacks.
@@ -254,7 +289,7 @@ REQUIREMENTS:
 - Include wet-mopping instead of dry sweeping, exhaust fan + lid cooking for ${profile.cookingFuel}, and towel/foam draft stoppers.
 - Required JSON shape:
 {
-  "summary": "1-2 sentence tailored overview for this home and AQI",
+  "summary": "1-2 sentence tailored plain-English overview for this home, location, and AQI",
   "hacks": [
     {
       "id": "unique-kebab-id",
@@ -263,9 +298,10 @@ REQUIREMENTS:
       "difficulty": "Zero-Cost" | "Low-Cost DIY" | "Upgrade",
       "estimatedCost": "e.g. ₹0 / $0 or Under ₹1,500",
       "stepByStep": ["Step 1...", "Step 2...", "Optional Step 3..."],
-      "targetPollutant": "Exact pollutant reduced e.g. PM2.5, NO₂, VOCs, Indoor Dust Resuspension",
+      "targetPollutant": "Plain-English pollutant reduced e.g. Fine Smoke (PM2.5), Cooking Fumes (NO₂), Settled Floor Dust",
       "indoorReductionPercent": integer between 8 and 50,
-      "impactExplanation": "Clear explanation of the pollutant mechanism and indoor AQI drop %"
+      "impactExplanation": "Plain-English personal health benefit (how it cuts smog breathed indoors)",
+      "environmentalBenefit": "Plain-English environmental impact (emissions, energy, or fuel waste avoided)"
     }
   ]
 }`;
@@ -291,10 +327,6 @@ REQUIREMENTS:
       const validated = GeminiIaqPayloadSchema.safeParse(parsedJson);
 
       if (!validated.success) {
-        console.warn(
-          "Gemini IAQ hacks JSON failed Zod validation, returning fallback:",
-          validated.error.issues
-        );
         return NextResponse.json(fallback);
       }
 
@@ -307,9 +339,12 @@ REQUIREMENTS:
         generatedAt: new Date().toISOString(),
       };
 
-      return NextResponse.json(responsePayload);
+      geminiIaqCache.set(cacheKey, responsePayload);
+      return NextResponse.json(responsePayload, {
+        headers: { "X-Vayuguard-Cache": "MISS" },
+      });
     } catch (err) {
-      console.warn("Failed to parse Gemini IAQ hacks JSON:", err);
+      console.error("Failed to parse Gemini IAQ hacks JSON:", err);
       return NextResponse.json(fallback);
     }
   } catch (error) {
